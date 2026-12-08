@@ -119,3 +119,24 @@ Limitación conocida: `WebResourceRequested` no ve todas las peticiones de worke
 - **Flow (enviar pestaña):** clic derecho en una pestaña → «Enviar a mis otros dispositivos»; ⋯ → «Recibidos de otros dispositivos (n)» abre la pestaña y la marca como vista (o «Descartar todos»). Usa la carpeta y contraseña de la sincronización; cada equipo escribe solo su `flow-<id>.nflow` cifrado (50 envíos máx., 14 días). Solo http/https. Llega en la siguiente sincronización (hasta 10 min). Código: `Core/Services/FlowService.cs`, `App/SyncManager.cs`.
 - **IA en la nube (opcional):** en Aria, ⚙ → «Proveedor gratuito en la nube». Cliente `OpenAiCompatClient` (SSE, API compatible con OpenAI) con ajustes para Groq, OpenRouter (solo modelos `:free`) y Gemini, o dirección propia. Exige https, clave y casilla de consentimiento (el texto SALE del equipo). La clave va cifrada con DPAPI y no se sincroniza. Por defecto sigue siendo Ollama local. Con la nube se trocea con 24 000 caracteres por parte (tope 120 000).
 - **Límites:** los modelos y cupos gratuitos de cada proveedor los define el proveedor y cambian; no se probó contra ninguno real (no hay clave); Flow y la IA en la nube se probaron con pruebas automáticas (14 nuevas) y el diálogo en la app, no el flujo completo con dos instancias.
+
+## Rendimiento (medido el 2026-12-08)
+
+Condiciones: compilación **Debug**, un solo equipo (Windows 11, 4 GB de VRAM), una ejecución por medida, páginas reales (Wikipedia, GitHub, Reddit, Hacker News, BBC, Stack Overflow, The Verge, NYT, MDN, CNN). Sin comparar con otros navegadores: sirven como referencia propia, no como veredicto.
+
+| Situación | Procesos | Memoria (working set) | Privada |
+|---|---|---|---|
+| Arranque, una pestaña nueva | 7 | 510 MB | 312 MB |
+| 3 pestañas cargadas | 11 | 1234 MB | 916 MB |
+| 10 pestañas cargadas (sin suspender) | 23 | 2053 MB | 1558 MB |
+| …tras suspenderlas (5 min por defecto) | 24 | 1334 MB | 1611 MB |
+| 10 pestañas con descarte (30 min por defecto; en la prueba 8 s) | 11 | ≈1160 MB | ≈750 MB |
+
+- **Suspender recorta el working set (−35 %) pero no libera memoria privada; lo que de verdad libera es descartar** (con 10 pestañas, −45 % de working set y −52 % de privada). Para la RAM importa más el descarte que la suspensión.
+- **Línea base alta:** ≈510 MB con una pestaña vacía (WebView2 aporta navegador, GPU, red y utilidades); no hay margen propio que recortar ahí.
+- **Arranque:** ventana visible en ≈0,9 s (Debug). El motor del bloqueador se construye desde cero en ≈0,3 s con listas de 6 MB (normalmente se carga ya serializado).
+- **Coste del bloqueador:** comprobar una petición de red ≈6 µs; consulta cosmética de una página 6–650 µs; el script de YouTube pesa 112 KB y se ejecuta en ≈0,3 ms (contexto simulado en Node); el registro por DevTools tarda 1–10 ms.
+
+### Fallos encontrados y corregidos durante la medición
+- WebView2 **no emite `WebResourceRequested` para el documento de YouTube** (probablemente lo sirve un service worker), así que el registro por DevTools basado en esa petición no se ejecutaba y solo actuaba el respaldo (`ExecuteScriptAsync`, tardío). Ahora el registro se lanza desde `NavigationStarting` (también en redirecciones), que sí se emite siempre. Verificado: YouTube registra los 115 KB en 7–10 ms y se ve sin anuncios.
+- **Carrera de arranque:** si se navegaba antes de que el motor estuviera listo (p. ej. al restaurar la sesión), la página se abría **sin ninguna protección**. Ahora esa navegación se pospone (hasta 5 s) hasta que el motor esté construido.

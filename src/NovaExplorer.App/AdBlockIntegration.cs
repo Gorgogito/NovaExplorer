@@ -18,6 +18,8 @@ public sealed class TabGuard
     /// <summary>Identificador del script de scriptlets registrado por DevTools para el siguiente documento (null si no hay).</summary>
     public string? CdpScriptId;
     public bool PageDomainEnabled;
+    public readonly SemaphoreSlim RegLock = new(1, 1);
+    public string? ResumeUri;
 }
 
 /// <summary>Conecta el motor de bloqueo con un WebView2: red, cosméticos, scriptlets, HTTPS y limpieza de URL.</summary>
@@ -70,14 +72,6 @@ public static class AdBlockIntegration
         var g = tab.Guard;
         var url = e.Request.Uri;
 
-        // Documento principal (y sus redirecciones): nunca se bloquea, pero aquí se deja listo el script de scriptlets
-        // para que exista ANTES de que se cree el documento y corra antes que cualquier script de la página.
-        if (e.ResourceContext == CoreWebView2WebResourceContext.Document && g.MainFrameLoading && url.StartsWith("http", StringComparison.OrdinalIgnoreCase))
-        {
-            PrepareDocumentScriptlets(tab, core, e, url);
-            return;
-        }
-
         if (!svc.Enabled || g.Allowlisted || g.TopUrl.Length == 0) return;
         if (!url.StartsWith("http", StringComparison.OrdinalIgnoreCase) && !url.StartsWith("ws", StringComparison.OrdinalIgnoreCase)) return;
 
@@ -97,37 +91,34 @@ public static class AdBlockIntegration
     }
 
     /// <summary>
-    /// Registra (o retira) con DevTools el script de scriptlets del host del documento que se está pidiendo. La petición se
-    /// retiene con un deferral hasta que el registro termina; el script solo corre en el marco superior y en ese host.
+    /// Registra (o retira) con DevTools el script de scriptlets del host al que se navega, para que exista ANTES de que se cree el
+    /// documento y corra antes que cualquier script de la página, sin depender de la CSP. Se lanza en NavigationStarting (también
+    /// para las redirecciones): el registro tarda unos milisegundos y la respuesta de red, bastante más. El script solo actúa en el
+    /// marco superior y en ese host.
     /// </summary>
-    private static void PrepareDocumentScriptlets(TabModel tab, CoreWebView2 core, CoreWebView2WebResourceRequestedEventArgs e, string url)
+    private static void RegisterEarly(TabModel tab, CoreWebView2 core, string url)
     {
         var svc = App.AdBlock;
         var g = tab.Guard;
-        var wanted = svc.Enabled && !g.Allowlisted && g.TopUrl.Length > 0 && svc.Engine is not null;
-        if (!wanted && g.CdpScriptId is null) return;   // nada que hacer: sin deferral
-
-        string? source = null;
-        if (wanted)
-        {
-            try
-            {
-                var res = svc.Cosmetic(url);
-                if (!string.IsNullOrWhiteSpace(res.Script) && Uri.TryCreate(url, UriKind.Absolute, out var u))
-                    source = "(function(){if(window.top!==window||location.hostname!==" + JsonSerializer.Serialize(u.Host) + ")return;\n" + res.Script + "\n})();";
-            }
-            catch (Exception ex) { Diag.Log("scriptlet prepare: " + ex.Message); }
-        }
-        if (source is null && g.CdpScriptId is null) return;
-
-        var deferral = e.GetDeferral();
-        _ = ReplaceDocumentScriptAsync(g, core, source, deferral);
+        var protectedNow = svc.Enabled && !g.Allowlisted && g.TopUrl.Length > 0 && svc.Engine is not null;
+        if (!protectedNow && g.CdpScriptId is null) return;
+        _ = RegisterAsync(tab, core, url, protectedNow);
     }
 
-    private static async Task ReplaceDocumentScriptAsync(TabGuard g, CoreWebView2 core, string? source, CoreWebView2Deferral deferral)
+    private static async Task RegisterAsync(TabModel tab, CoreWebView2 core, string url, bool protectedNow)
     {
+        var g = tab.Guard;
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        await g.RegLock.WaitAsync();
         try
         {
+            string? source = null;
+            if (protectedNow && Uri.TryCreate(url, UriKind.Absolute, out var u))
+            {
+                var res = App.AdBlock.Cosmetic(url);
+                if (!string.IsNullOrWhiteSpace(res.Script))
+                    source = "(function(){if(window.top!==window||location.hostname!==" + JsonSerializer.Serialize(u.Host) + ")return;\n" + res.Script + "\n})();";
+            }
             if (!g.PageDomainEnabled)
             {
                 await core.CallDevToolsProtocolMethodAsync("Page.enable", "{}");
@@ -144,11 +135,20 @@ public static class AdBlockIntegration
                 using var doc = JsonDocument.Parse(json);
                 g.CdpScriptId = doc.RootElement.GetProperty("identifier").GetString();
                 g.ScriptletsRan = true;   // ya se ejecutará con el documento: el puente no debe repetirlo con ExecuteScriptAsync
-                Diag.Log($"scriptlets registrados por DevTools id={g.CdpScriptId} ({source.Length} bytes)");
+                Diag.Log($"scriptlets registrados por DevTools id={g.CdpScriptId} ({source.Length} bytes) en {sw.ElapsedMilliseconds} ms");
             }
         }
         catch (Exception ex) { Diag.Log("scriptlet register: " + ex.Message); }
-        finally { deferral.Complete(); }
+        finally { g.RegLock.Release(); }
+    }
+
+    /// <summary>Al arrancar (p. ej. al restaurar la sesión) el motor puede seguir cargando: se pospone la navegación unos instantes para no abrir la página sin protección.</summary>
+    private static async Task ResumeWhenReadyAsync(TabModel tab, CoreWebView2 core, string uri)
+    {
+        var waited = await App.AdBlock.WaitReadyAsync(TimeSpan.FromSeconds(5));
+        Diag.Log($"motor no listo al navegar: esperado {waited.TotalMilliseconds:F0} ms, listo={App.AdBlock.Engine is not null}");
+        tab.Guard.ResumeUri = uri;   // la segunda navegación ya no se vuelve a posponer
+        core.Navigate(uri);
     }
 
     internal static bool TryParseDataUrl(string data, out string mime, out byte[] bytes)
@@ -208,6 +208,14 @@ public static class AdBlockIntegration
             return;
         }
 
+        if (svc.Enabled && !allowlisted && svc.Engine is null && svc.State == AdBlockState.Loading && !e.IsRedirected && g.ResumeUri != uri)
+        {
+            e.Cancel = true;
+            _ = ResumeWhenReadyAsync(tab, core, uri);
+            return;
+        }
+        g.ResumeUri = null;
+
         g.TopUrl = uri;
         g.Allowlisted = allowlisted;
         g.MainFrameLoading = true;
@@ -215,6 +223,7 @@ public static class AdBlockIntegration
         g.Exceptions = [];
         if (!e.IsRedirected) tab.BlockedCount = 0;
         Diag.Log($"nav {uri} enabled={svc.Enabled} allow={allowlisted} redirected={e.IsRedirected}");
+        RegisterEarly(tab, core, uri);
     }
 
     private static void OnNavigationCompleted(TabModel tab, CoreWebView2 core, CoreWebView2NavigationCompletedEventArgs e)

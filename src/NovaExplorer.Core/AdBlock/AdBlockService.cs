@@ -50,6 +50,14 @@ public sealed class AdBlockService : IDisposable
 
     public AdBlockEngine? Engine => _engine;
 
+    /// <summary>Espera (hasta <paramref name="timeout"/>) a que el motor esté construido; devuelve cuánto esperó. Sin motor no se bloquea nada.</summary>
+    public async Task<TimeSpan> WaitReadyAsync(TimeSpan timeout)
+    {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        while (_engine is null && State == AdBlockState.Loading && sw.Elapsed < timeout) await Task.Delay(20);
+        return sw.Elapsed;
+    }
+
     // ───────────── Consulta ─────────────
 
     public CheckResult Check(string url, string sourceUrl, string requestType)
