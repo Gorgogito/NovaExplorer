@@ -1,0 +1,121 @@
+# NovaExplorer – Plan técnico
+
+Navegador personal para Windows. Prioridades: rendimiento, bajo consumo y bloqueo de anuncios de primer nivel.
+
+## Stack
+
+| Capa | Tecnología | Motivo |
+|---|---|---|
+| UI / shell | C# .NET 10 + WPF (migrable a WinUI 3) | Nativo, arranque rápido, poca RAM |
+| Motor web | WebView2 (Chromium del sistema, ya instalado) | No se empaqueta Chromium: ahorra ~200 MB y RAM |
+| Bloqueador | Rust: `adblock` (motor de Brave) como DLL nativa vía P/Invoke | Mejor motor open source de filtrado en red + cosméticos |
+| Datos locales | SQLite | Marcadores, historial, workspaces, ajustes |
+| IA (Aria) | Ollama local (modelos gratuitos) | Resumen, chat y traducción sin costo ni envío de datos |
+| Sync / Flow | Backend propio (ASP.NET Core minimal API + PostgreSQL), cifrado E2E | Fase 4 |
+
+## Estructura
+
+```
+src/NovaExplorer.App    WPF: ventana, pestañas, sidebar, temas
+src/NovaExplorer.Core   Modelos y servicios (Tabs, Workspaces, Storage, AdBlock, Settings)
+native/nova-adblock     DLL Rust (cdylib) con el motor de bloqueo
+docs/                   Documentación
+```
+
+## Bloqueador (prioridad máxima)
+
+Referencia: Brave (adblock-rust nativo) y uBlock Origin son los mejores. Un navegador basado en WebView2 no
+puede cargar uBO completo (Manifest V2), por lo que se implementa el motor propio:
+
+1. **Red:** `CoreWebView2.WebResourceRequested` -> consulta a la DLL Rust (URL, tipo, origen) -> bloquear o permitir.
+2. **Cosmético:** reglas `##selector` inyectadas con `AddScriptToExecuteOnDocumentCreated` / CSS por dominio.
+3. **Scriptlets:** (`+js(...)`) de uBO para anuncios de YouTube y anti-adblock.
+4. **Listas:** EasyList, EasyPrivacy, uBO filters, uBO Annoyances, AdGuard Base, Peter Lowe. Actualización diaria.
+5. **Extras:** eliminar parámetros de rastreo en URLs, bloqueo de CNAME-cloaking (con DoH), HTTPS upgrade, panel con contador por sitio y lista blanca.
+
+Limitación conocida: `WebResourceRequested` no ve todas las peticiones de workers/iframes en algunos casos; se mitiga con el filtrado cosmético y scriptlets.
+
+### Estado de la Fase 2 (implementada)
+
+- **Red:** `WebResourceRequested` -> `nova_engine_check`. Los documentos principales nunca se bloquean; las redirecciones `$redirect` se sirven como respuesta. ~10 µs por petición.
+- **Cosméticos:** script estático registrado una vez por pestaña + objeto puente síncrono `chrome.webview.hostObjects.sync.nova`.
+  Registrar un script por navegación **no funciona**: WebView2 lo aplica a la navegación siguiente (se comprobó con un servidor lento).
+- **Genéricos:** el script envía clases/ids al host (mensaje con token de sesión) y recibe los selectores a ocultar.
+- **Scriptlets:** biblioteca propia de 32 scriptlets compatibles con los de uBlock Origin (`src/NovaExplorer.Core/AdBlock/Scriptlets/*.js`, embebidos; la primera línea declara los alias y `_common.js` aporta las ayudas compartidas).
+  uBlock Origin ya no publica sus scriptlets en un formato que `adblock-rust` ensamble, así que se reimplementan. Cubren `set`, `trusted-set`, `aopr`, `aopw`, `acs`, `aost`, `json-prune` (+ `-fetch-response`, `-xhr-response`),
+  `trusted-replace-xhr-response`, `trusted-rpfr`, `no-fetch-if`, `no-xhr-if`, `nowoif`, `nostif`, `nosiif`, `aeld`, `rmnt`, `rpnt`, `nano-stb`, `nano-sib`, `noeval(-if)`, `ra`, `rc`, cookies, `localStorage`, `trusted-click-element`, `href-sanitizer`, `nowebrtc`.
+  **No implementados:** `json-edit*`/`trusted-json-edit*` (JSONPath), `trusted-edit-inbound-object`, `trusted-replace-argument`, `trusted-prevent-dom-bypass`, `xml-prune`, `m3u-prune`, `spoof-css`, `prevent-*`; el borrado de entradas de anuncio en Shorts (`entries.[-]…isAd`) se limita a borrar la propiedad.
+  - **Argumentos:** el motor los entrega sin las comillas externas y con `"` y `\` escapados para cadenas con comillas dobles, por eso las plantillas usan `"{{n}}"`. Solo sustituye la PRIMERA aparición de cada `{{n}}`.
+  - **Cuándo se ejecutan:** `ExecuteScriptAsync` llegaba tarde en páginas grandes (YouTube trae `ytInitialPlayerResponse` en un script inline muy temprano). Ahora, al pedirse el documento principal, `WebResourceRequested` retiene la petición (deferral) y registra con DevTools (`Page.addScriptToEvaluateOnNewDocument`) el script del host; así corre antes que cualquier script de la página, sin depender de la CSP. El script solo actúa en el marco superior y en ese host, y se retira si el sitio está permitido o el bloqueador apagado. `ExecuteScriptAsync` queda como respaldo si el registro falla.
+  - **Raíces compartidas:** varios `set` sobre la misma raíz (`ytInitialPlayerResponse.*`) se encadenan; antes la última regla sobrescribía a las demás (fallo corregido).
+  - **Pruebas:** `tests/scriptlets/run.mjs` (Node, 66 casos, contexto vm con fetch/XHR/temporizadores simulados) se ejecuta desde `dotnet test`.
+- **Bloqueador en la barra lateral:** cada app web usa el mismo motor (red, cosméticos, scriptlets, limpieza de URL). Clic derecho en el icono: «Bloquear anuncios y rastreadores en esta app» (usa la lista de sitios permitidos) y contador en el tooltip.
+- **Listas:** EasyList, EasyPrivacy, uBlock (filters, badware, privacy, unbreak, quick-fixes, cookies) y Peter Lowe. Descarga con ETag,
+  actualización cada 24 h, caché binaria del motor (arranque ~90 ms). Filtros propios en `%LOCALAPPDATA%\NovaExplorer\adblock\custom.txt`.
+- **Extras:** lista de sitios permitidos (por dominio), limpieza de parámetros de rastreo, mejora a HTTPS con retroceso, panel del escudo.
+- **Diagnóstico:** `NOVA_DIAG=<archivo>` activa un registro de eventos del bloqueador.
+- **Línea de comandos:** `NovaExplorer.exe <url o búsqueda>`.
+
+### Estado de la Fase 3 (implementada)
+
+- **Workspaces:** barra lateral izquierda; cada workspace tiene sus pestañas (Ctrl+Mayús+↑/↓ para cambiar). Se pueden crear, renombrar, eliminar (sus pestañas pasan a otro) y mover pestañas entre ellos. Se persisten en SQLite (`workspaces`).
+- **Grupos de pestañas ("islas"):** etiqueta de color con nombre y contador junto a las pestañas, subrayado de color en cada pestaña del grupo, plegar/desplegar, renombrar, cambiar color, desagrupar, cerrar grupo. Los grupos vacíos se eliminan solos. Limitación: las etiquetas van agrupadas a la izquierda de la barra, no intercaladas con sus pestañas.
+- **Pestañas fijadas** (solo icono, siempre al inicio) y menú contextual de pestaña (duplicar, cerrar las demás…).
+- **Sesión:** las pestañas, grupos y workspace activo se guardan (con retardo de 3 s) y se restauran al abrir. Al restaurar solo la pestaña activa crea un WebView2; el resto se crea al seleccionarla (arranque rápido y poca RAM). Solo la primera ventana normal guarda la sesión; las privadas nunca.
+- **Búsqueda de pestañas** (Ctrl+Espacio): todas las pestañas de todos los workspaces; título pesa más que URL; cambia de workspace al elegir.
+- **Ahorro de recursos:** pestañas inactivas 5 min → `TrySuspendAsync`; 30 min → se descarta el WebView2 (se recrea al seleccionarla). Con batería (`SystemParameters.PowerLineStatus`) los plazos bajan a 1 y 15 min. No se tocan las pestañas que reproducen audio. Ajuste en el menú. El "ahorro de datos" de Opera (proxy de compresión) no se implementa.
+- **Barra lateral con apps web** (WhatsApp, Telegram, Spotify + páginas añadidas por el usuario): un WebView2 por app en un perfil aislado (`WebView2-sidebar`), creado al abrirla por primera vez. No pasan por el bloqueador (pendiente).
+- **Atajos configurables** (menú → Atajos de teclado…): 19 acciones, avisa de conflictos, se guardan en JSON en ajustes. Los atajos dentro de la página llegan por JS; `IsShortcut` (objeto puente) decide en el host si la combinación está ligada, con copia de respaldo para iframes.
+- **Tema:** color de acento a elegir (8 colores) además del oscuro/claro.
+- **Pruebas:** `NOVA_NOSESSION=1` desactiva la sesión; en Debug, `NOVA_TEST_CMDS=<archivo>` permite dar órdenes a la app sin teclado simulado (`MainWindow.Debug.cs`); `NOVA_SUSPEND_SECS` / `NOVA_DISCARD_SECS` acortan los plazos.
+
+### Estado de Aria (Fase 4, parte 1: implementada)
+
+- **Local y sin costo:** habla con Ollama (`http://localhost:11434`, configurable en ajustes `ollama_url`). Sin claves ni cuentas; el texto de la página no sale del equipo.
+- **Panel lateral nativo** (WPF, sin WebView2 extra) con botón propio en la barra lateral: chat con streaming, Resumir página, Explicar selección, Traducir selección (5 idiomas), «Usar la página como contexto», Detener y Limpiar.
+- **Modelo:** selector con los modelos instalados (excluye embeddings); por defecto `qwen2.5:3b` (cabe en 4 GB de VRAM). Contexto limitado a 4096 y `keep_alive` de 2 min para liberar memoria rápido.
+- **Páginas largas:** se limpian y se parten en trozos de 6000 caracteres; resumen por partes y luego resumen de resúmenes (tope de 36 000 caracteres).
+- **Si Ollama no está activo:** el panel lo indica y ofrece «Iniciar Ollama» (`ollama serve`).
+- Pendiente: proveedor gratuito opcional en la nube (API compatible con OpenAI, con clave del usuario), Aria en ventanas privadas, sync/Flow.
+
+## Fases
+
+**Fase 1 – Base (MVP)**
+- Ventana con pestañas verticales/horizontales, barra de direcciones, buscador, atrás/adelante/recargar
+- Marcadores, historial, descargas, modo privado, atajos de teclado
+- Speed Dial, tema claro/oscuro
+
+**Fase 2 – Bloqueador**
+- DLL Rust + P/Invoke, listas, filtrado de red y cosmético, panel de estadísticas
+
+**Fase 3 – Organización**
+- Workspaces, Tab Groups / Islands, búsqueda de pestañas (Ctrl+Space)
+- Suspensión de pestañas inactivas (modo ahorro de RAM/batería), ahorro de datos
+- Sidebar con apps web (WhatsApp, Telegram, Spotify) en WebViews aisladas con perfil propio
+- Temas y atajos personalizables
+
+**Fase 4 – IA y sincronización**
+- Aria: panel lateral con resumen de página, preguntas sobre el contenido, traducción
+- Cuentas, sync de marcadores/historial/pestañas (E2E) y Flow (enviar notas/archivos a otro dispositivo)
+
+## Riesgos
+
+- Un WebView2 por pestaña consume RAM: mitigar con suspensión (`TrySuspendAsync`) y descarte de pestañas.
+- Sin extensiones MV2; WebView2 admite extensiones MV3 de forma parcial.
+- Flow y sync necesitan un segundo dispositivo/cliente: sin móvil, solo aplican entre PCs.
+
+## Estado de la sincronización (carpeta compartida cifrada)
+
+- **Sin servidor ni coste:** el usuario elige una carpeta que ya sincronice su nube (OneDrive, Dropbox, Syncthing…). Menú ⋯ → «Sincronización…».
+- **Qué se sincroniza:** marcadores, accesos rápidos, apps de la barra lateral, sitios permitidos del bloqueador y ajustes (tema, buscador, HTTPS, rastreo, ahorro de recursos, acento, modelo de Aria, atajos). **No** historial, pestañas abiertas, cookies ni la URL de Ollama (es de cada equipo).
+- **Cifrado:** PBKDF2-SHA256 (300 000 iteraciones, sal propia por archivo) + AES-256-GCM (detecta contraseña errónea y manipulación). La contraseña se guarda con DPAPI (solo ese usuario de Windows).
+- **Diseño:** cada dispositivo escribe solo su archivo `nova-<id>.nsync` y lee los demás; nunca hay dos escritores sobre el mismo archivo (evita copias en conflicto de la nube). Mezcla de tres vías con la base de la última sincronización: las eliminaciones se propagan sin lápidas; eliminar vs. modificar gana la modificación; si ambos cambian el mismo valor gana el remoto. El archivo solo se reescribe si cambió.
+- **Cuándo:** 15 s tras abrir, cada 10 min y al cerrar (la ventana principal). Con la contraseña errónea se avisa y no se toca nada local.
+- **Código:** `Core/Services/SyncCrypto.cs`, `SyncService.cs`; `App/SyncManager.cs`, `Dialogs.Sync`. Pruebas: `SyncTests.cs` (11).
+- **Límites:** una contraseña mal escrita en el primer dispositivo no se detecta hasta que otro la contradiga; no se sincronizan pestañas ni historial; no probado con una nube real (solo carpetas locales).
+
+## Estado de Flow y de la IA en la nube
+
+- **Flow (enviar pestaña):** clic derecho en una pestaña → «Enviar a mis otros dispositivos»; ⋯ → «Recibidos de otros dispositivos (n)» abre la pestaña y la marca como vista (o «Descartar todos»). Usa la carpeta y contraseña de la sincronización; cada equipo escribe solo su `flow-<id>.nflow` cifrado (50 envíos máx., 14 días). Solo http/https. Llega en la siguiente sincronización (hasta 10 min). Código: `Core/Services/FlowService.cs`, `App/SyncManager.cs`.
+- **IA en la nube (opcional):** en Aria, ⚙ → «Proveedor gratuito en la nube». Cliente `OpenAiCompatClient` (SSE, API compatible con OpenAI) con ajustes para Groq, OpenRouter (solo modelos `:free`) y Gemini, o dirección propia. Exige https, clave y casilla de consentimiento (el texto SALE del equipo). La clave va cifrada con DPAPI y no se sincroniza. Por defecto sigue siendo Ollama local. Con la nube se trocea con 24 000 caracteres por parte (tope 120 000).
+- **Límites:** los modelos y cupos gratuitos de cada proveedor los define el proveedor y cambian; no se probó contra ninguno real (no hay clave); Flow y la IA en la nube se probaron con pruebas automáticas (14 nuevas) y el diálogo en la app, no el flujo completo con dos instancias.
