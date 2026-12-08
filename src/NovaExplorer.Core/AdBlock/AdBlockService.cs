@@ -31,7 +31,7 @@ public sealed class AdBlockService : IDisposable
     {
         _db = db;
         _settings = settings;
-        dataDir ??= Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NovaExplorer", "adblock");
+        dataDir ??= Path.Combine(NovaExplorer.Core.AppPaths.DataDir, "adblock");
         _store = new FilterListStore(dataDir, http);
         _enabled = settings.Get("adblock_enabled") != "0";
         _cachePath = Path.Combine(dataDir, "engine.bin");

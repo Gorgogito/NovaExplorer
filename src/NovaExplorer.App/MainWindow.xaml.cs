@@ -35,7 +35,7 @@ public partial class MainWindow : Window
     private string PrivateFolder => Path.Combine(Path.GetTempPath(), "NovaExplorer-private-" + Environment.ProcessId + "-" + GetHashCode());
 
     private static string UserDataFolder =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NovaExplorer", "WebView2");
+        Path.Combine(NovaExplorer.Core.AppPaths.DataDir, "WebView2");
 
     public MainWindow(bool isPrivate, string? startUrl = null)
     {

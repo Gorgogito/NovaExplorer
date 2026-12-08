@@ -57,6 +57,13 @@ public sealed class WorkspaceService
         Exec("UPDATE workspaces SET name=$n WHERE id=$i", ("$n", name.Trim()), ("$i", id));
     }
 
+    /// <summary>Cambia nombre, icono (glifo de Segoe Fluent Icons o emoji) y color. Ignora valores vacíos.</summary>
+    public void UpdateWorkspace(long id, string name, string glyph, string color)
+    {
+        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(glyph) || string.IsNullOrWhiteSpace(color)) return;
+        Exec("UPDATE workspaces SET name=$n, glyph=$g, color=$c WHERE id=$i", ("$n", name.Trim()), ("$g", glyph), ("$c", color), ("$i", id));
+    }
+
     /// <summary>Elimina el workspace y su sesión. Siempre debe quedar al menos uno: devuelve false si era el único.</summary>
     public bool DeleteWorkspace(long id)
     {

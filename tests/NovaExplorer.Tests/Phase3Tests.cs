@@ -11,6 +11,20 @@ public class Phase3Tests : IDisposable
     public void Dispose() { foreach (var f in Directory.GetFiles(Path.GetTempPath(), Path.GetFileName(_path) + "*")) try { File.Delete(f); } catch { } }
 
     [Fact]
+    public void UpdateWorkspace_ChangesNameGlyphAndColor_AndIgnoresEmptyValues()
+    {
+        var ws = new WorkspaceService(_db);
+        var first = ws.GetWorkspaces()[0];
+        ws.UpdateWorkspace(first.Id, "  Casa  ", "🏠", "#FF6B6B");
+        var u = ws.GetWorkspaces().Single(w => w.Id == first.Id);
+        Assert.Equal(("Casa", "🏠", "#FF6B6B"), (u.Name, u.Glyph, u.Color));
+        ws.UpdateWorkspace(first.Id, " ", "x", "#000000");
+        ws.UpdateWorkspace(first.Id, "Otro", "", "#000000");
+        Assert.Equal(u, ws.GetWorkspaces().Single(w => w.Id == first.Id));
+        Assert.Equal(new WorkspaceService(_db).GetWorkspaces().Single(w => w.Id == first.Id), u);   // persiste
+    }
+
+    [Fact]
     public void Workspaces_SeededOnce_AndCannotDeleteLast()
     {
         var ws = new WorkspaceService(_db);

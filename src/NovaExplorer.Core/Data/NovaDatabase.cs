@@ -7,8 +7,7 @@ public sealed class NovaDatabase
 {
     private readonly string _connectionString;
 
-    public static string DefaultPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NovaExplorer", "nova.db");
+    public static string DefaultPath => Path.Combine(AppPaths.DataDir, "nova.db");
 
     public NovaDatabase(string? path = null)
     {

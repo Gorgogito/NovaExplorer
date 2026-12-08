@@ -27,7 +27,7 @@ public partial class MainWindow
                 Style = (Style)FindResource("ToolButton"),
                 Width = 36, Height = 36, Margin = new Thickness(0, 2, 0, 2),
                 Content = ws.Glyph,
-                FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"),
+                FontFamily = Dialogs.GlyphFont(ws.Glyph),
                 FontSize = 16,
                 Foreground = Brush(ws.Color),
                 ToolTip = ws.Name,
@@ -72,26 +72,29 @@ public partial class MainWindow
 
     private void AddWorkspace_Click(object sender, RoutedEventArgs e)
     {
-        var name = Dialogs.Prompt(this, "Nuevo workspace", "Nombre del workspace", "");
-        if (string.IsNullOrWhiteSpace(name)) return;
-        var ws = App.Workspaces.AddWorkspace(name, Glyphs[_workspaces.Count % Glyphs.Length]);
+        var n = _workspaces.Count;
+        var r = Dialogs.WorkspaceEditor(this, "Nuevo workspace", "", Glyphs[n % Glyphs.Length], WorkspaceService.Palette[n % WorkspaceService.Palette.Length]);
+        if (r is not { } v) return;
+        var ws = App.Workspaces.AddWorkspace(v.Name, v.Glyph, v.Color);
         _workspaces = App.Workspaces.GetWorkspaces();
         SwitchWorkspace(_workspaces.First(w => w.Id == ws.Id));
+    }
+
+    private void EditWorkspace(Workspace ws)
+    {
+        var r = Dialogs.WorkspaceEditor(this, "Editar workspace", ws.Name, ws.Glyph, ws.Color);
+        if (r is not { } v) return;
+        App.Workspaces.UpdateWorkspace(ws.Id, v.Name, v.Glyph, v.Color);
+        _workspaces = App.Workspaces.GetWorkspaces();
+        if (_ws.Id == ws.Id) _ws = _workspaces.First(w => w.Id == ws.Id);
+        RebuildRail();
     }
 
     private void ShowWorkspaceMenu(Workspace ws, FrameworkElement target)
     {
         var menu = new ContextMenu { PlacementTarget = target, Placement = System.Windows.Controls.Primitives.PlacementMode.Right };
-        var rename = new MenuItem { Header = "Renombrar…" };
-        rename.Click += (_, _) =>
-        {
-            var n = Dialogs.Prompt(this, "Renombrar workspace", "Nombre", ws.Name);
-            if (string.IsNullOrWhiteSpace(n)) return;
-            App.Workspaces.RenameWorkspace(ws.Id, n);
-            _workspaces = App.Workspaces.GetWorkspaces();
-            if (_ws.Id == ws.Id) _ws = _workspaces.First(w => w.Id == ws.Id);
-            RebuildRail();
-        };
+        var rename = new MenuItem { Header = "Editar nombre, icono y color…" };
+        rename.Click += (_, _) => EditWorkspace(ws);
         var del = new MenuItem { Header = "Eliminar (sus pestañas pasan a otro workspace)", IsEnabled = _workspaces.Count > 1 };
         del.Click += (_, _) =>
         {

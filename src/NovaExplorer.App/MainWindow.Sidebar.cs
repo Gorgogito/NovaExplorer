@@ -27,7 +27,7 @@ public partial class MainWindow
     private SidebarApp? _activeApp;
 
     private static string SidebarFolder =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NovaExplorer", "WebView2-sidebar");
+        Path.Combine(NovaExplorer.Core.AppPaths.DataDir, "WebView2-sidebar");
 
     private static List<SidebarApp> LoadApps()
     {

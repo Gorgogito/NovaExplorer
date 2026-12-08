@@ -140,3 +140,10 @@ Condiciones: compilación **Debug**, un solo equipo (Windows 11, 4 GB de VRAM), 
 ### Fallos encontrados y corregidos durante la medición
 - WebView2 **no emite `WebResourceRequested` para el documento de YouTube** (probablemente lo sirve un service worker), así que el registro por DevTools basado en esa petición no se ejecutaba y solo actuaba el respaldo (`ExecuteScriptAsync`, tardío). Ahora el registro se lanza desde `NavigationStarting` (también en redirecciones), que sí se emite siempre. Verificado: YouTube registra los 115 KB en 7–10 ms y se ve sin anuncios.
 - **Carrera de arranque:** si se navegaba antes de que el motor estuviera listo (p. ej. al restaurar la sesión), la página se abría **sin ninguna protección**. Ahora esa navegación se pospone (hasta 5 s) hasta que el motor esté construido.
+
+## Iconos de workspace (2026-12-08)
+
+- Al crear o editar un workspace (botón «+» del carril o clic derecho → «Editar nombre, icono y color…») se elige **nombre, icono y color** en un mismo diálogo (`Dialogs.WorkspaceEditor`). 32 glifos de Segoe Fluent Icons (toman el color elegido) y 24 emojis (Windows los dibuja en monocromo en WPF).
+- Se guarda en las columnas `glyph` y `color` ya existentes (sin migración). `WorkspaceService.UpdateWorkspace` valida que no haya valores vacíos. La fuente se elige según el carácter (zona privada Unicode → Fluent; resto → Segoe UI Emoji).
+- Los workspaces **no** se sincronizan entre dispositivos (decisión previa, no cambia).
+- Nueva variable de entorno `NOVA_DATA_DIR` (`AppPaths.DataDir`): redirige base de datos, listas del bloqueador y perfiles de WebView2. Sirve para probar sin tocar los datos reales y para un uso portátil.

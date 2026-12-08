@@ -313,4 +313,93 @@ public static class Dialogs
         win.Content = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         win.Show();
     }
+
+    /// <summary>Iconos que se pueden elegir para un workspace: glifos de Segoe Fluent Icons (zona privada Unicode) y emojis.</summary>
+    public static readonly string[] WorkspaceIcons =
+    [
+        "\uE80F", "\uE821", "\uE774", "\uE719", "\uE7FC", "\uE706", "\uE715", "\uE716", "\uE734", "\uE735", "\uE7C3", "\uE8A5",
+        "\uE838", "\uE767", "\uE722", "\uE8F1", "\uE8D6", "\uE943", "\uE890", "\uE9D9", "\uE7B8", "\uE8EF", "\uE713", "\uE8B7",
+        "\uE945", "\uE787", "\uE8C8", "\uE7EE", "\uEA8A", "\uE8F9", "\uE72D", "\uE81D",
+        "🏠", "💼", "🎮", "🛒", "📚", "🎵", "🎬", "✈️", "💡", "❤️", "🔥", "🎓", "🧪", "💻", "📷", "🍳", "🏋️", "💰", "🌍", "🚀", "🎨", "🧠", "☕", "🐱",
+    ];
+
+    /// <summary>La fuente adecuada para un icono de workspace: Fluent para glifos, Segoe UI Emoji para emojis.</summary>
+    public static System.Windows.Media.FontFamily GlyphFont(string glyph) =>
+        glyph.Length > 0 && glyph[0] >= '\uE000' && glyph[0] <= '\uF8FF'
+            ? new System.Windows.Media.FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets")
+            : new System.Windows.Media.FontFamily("Segoe UI Emoji");
+
+    /// <summary>Crear o editar un workspace: nombre, icono y color. Devuelve null si se cancela.</summary>
+    public static (string Name, string Glyph, string Color)? WorkspaceEditor(Window owner, string title, string name, string glyph, string color)
+    {
+        var win = Base(owner, title, 440, 300);
+        win.ResizeMode = ResizeMode.NoResize;
+        win.SizeToContent = SizeToContent.Height;
+        TextBlock Label(string t, double top)
+        {
+            var l = new TextBlock { Text = t, Margin = new Thickness(0, top, 0, 6) };
+            l.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
+            return l;
+        }
+        var box = new TextBox { Text = name, Style = (Style)Application.Current.FindResource("AddressBox"), Height = 32 };
+        AutomationProperties.SetAutomationId(box, "WsEdit_Name");
+        var err = new TextBlock { Foreground = System.Windows.Media.Brushes.IndianRed, Margin = new Thickness(0, 6, 0, 0), FontSize = 12 };
+
+        var chosenGlyph = glyph; var chosenColor = color;
+        var iconButtons = new List<(Button B, string G)>();
+        var colorButtons = new List<(Button B, string C)>();
+        var accent = (System.Windows.Media.Brush)Application.Current.FindResource("AccentBrush");
+        var hover = (System.Windows.Media.Brush)Application.Current.FindResource("HoverBrush");
+        System.Windows.Media.Brush Brush(string c) => (System.Windows.Media.Brush)new System.Windows.Media.BrushConverter().ConvertFromString(c)!;
+
+        void Paint()
+        {
+            foreach (var (b, g) in iconButtons) { var sel = g == chosenGlyph; ((Border)b.Content).BorderBrush = sel ? Brush(chosenColor) : System.Windows.Media.Brushes.Transparent; ((Border)b.Content).Background = sel ? hover : System.Windows.Media.Brushes.Transparent; ((TextBlock)((Border)b.Content).Child).Foreground = g[0] >= '\uE000' && g[0] <= '\uF8FF' ? Brush(chosenColor) : (System.Windows.Media.Brush)Application.Current.FindResource("TextBrush"); }
+            foreach (var (b, c) in colorButtons) ((Border)b.Content).BorderBrush = c == chosenColor ? (System.Windows.Media.Brush)Application.Current.FindResource("TextBrush") : System.Windows.Media.Brushes.Transparent;
+        }
+
+        var icons = new WrapPanel { Width = 392 };
+        for (var i = 0; i < WorkspaceIcons.Length; i++)
+        {
+            var g = WorkspaceIcons[i];
+            var tb = new TextBlock { Text = g, FontFamily = GlyphFont(g), FontSize = 20, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            var b = new Button { Width = 44, Height = 44, Margin = new Thickness(1), Background = System.Windows.Media.Brushes.Transparent, BorderThickness = new Thickness(0), Cursor = Cursors.Hand,
+                Content = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(2), Child = tb, Width = 42, Height = 42 } };
+            b.Template = (ControlTemplate)XamlReader.Parse("<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='Button'><ContentPresenter/></ControlTemplate>");
+            AutomationProperties.SetAutomationId(b, "WsIcon_" + i);
+            b.Click += (_, _) => { chosenGlyph = g; Paint(); };
+            iconButtons.Add((b, g));
+            icons.Children.Add(b);
+        }
+        var colors = new WrapPanel();
+        for (var i = 0; i < WorkspaceService.Palette.Length; i++)
+        {
+            var c = WorkspaceService.Palette[i];
+            var b = new Button { Width = 34, Height = 34, Margin = new Thickness(2, 0, 6, 0), Cursor = Cursors.Hand,
+                Content = new Border { CornerRadius = new CornerRadius(17), BorderThickness = new Thickness(2.5), Background = Brush(c), Width = 30, Height = 30 } };
+            b.Template = (ControlTemplate)XamlReader.Parse("<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='Button'><ContentPresenter/></ControlTemplate>");
+            AutomationProperties.SetAutomationId(b, "WsColor_" + i);
+            b.Click += (_, _) => { chosenColor = c; Paint(); };
+            colorButtons.Add((b, c));
+            colors.Children.Add(b);
+        }
+        if (!WorkspaceIcons.Contains(chosenGlyph)) chosenGlyph = WorkspaceIcons[0];
+        Paint();
+
+        (string, string, string)? result = null;
+        var ok = new Button { Content = "Guardar", Padding = new Thickness(16, 5, 16, 5), IsDefault = true, Margin = new Thickness(0, 0, 8, 0) };
+        AutomationProperties.SetAutomationId(ok, "WsEdit_Ok");
+        var cancel = new Button { Content = "Cancelar", Padding = new Thickness(16, 5, 16, 5), IsCancel = true };
+        ok.Click += (_, _) =>
+        {
+            if (string.IsNullOrWhiteSpace(box.Text)) { err.Text = "Escribe un nombre para el workspace."; return; }
+            result = (box.Text.Trim(), chosenGlyph, chosenColor); win.Close();
+        };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0), Children = { ok, cancel } };
+        var panel = new StackPanel { Margin = new Thickness(16), Children = { Label("Nombre", 0), box, err, Label("Icono", 10), icons, Label("Color", 10), colors, buttons } };
+        win.Content = panel;
+        win.Loaded += (_, _) => { box.Focus(); box.SelectAll(); };
+        win.ShowDialog();
+        return result;
+    }
 }

@@ -81,6 +81,8 @@ public partial class MainWindow
                 case "appjs": { var pp = line.Split(' ', 3); result = await _appViews[pp[1]].CoreWebView2.ExecuteScriptAsync(line[(pp[0].Length + pp[1].Length + 2)..]); break; }
                 case "shortcuts": Dialogs.Shortcuts(this); break;
                 case "syncdlg": Dialogs.Sync(this); break;
+                case "wsnew": AddWorkspace_Click(this, new RoutedEventArgs()); break;
+                case "wsedit": EditWorkspace(_workspaces.First(w => w.Name == p[1])); break;
                 case "js": result = await _current!.Core!.ExecuteScriptAsync(line[3..]); break;
                 case "rename-ws": App.Workspaces.RenameWorkspace(_ws.Id, p[1]); break;
             }

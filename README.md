@@ -7,7 +7,7 @@ Navegador personal para **Windows** (C# .NET 10 + WPF + WebView2) con un **bloqu
 ## Qué incluye
 
 - **Bloqueador** (la prioridad del proyecto): el motor de Brave ([adblock-rust](https://github.com/brave/adblock-rust)) envuelto en una DLL de Rust, con las listas EasyList, EasyPrivacy, uBlock filters (+ Badware, Privacidad, Unbreak, Quick fixes, Avisos de cookies) y Peter Lowe. Filtros de red y cosméticos, **32 scriptlets propios** compatibles con los de uBlock Origin (anuncios de YouTube incluidos), mejora automática a HTTPS, limpieza de parámetros de rastreo y lista de sitios permitidos. También protege las apps de la barra lateral.
-- **Pestañas:** espacios de trabajo, grupos de pestañas, pestañas fijadas, restauración de sesión, búsqueda de pestañas, suspensión y descarte automático de pestañas inactivas, ventana privada, atajos configurables y color de acento.
+- **Pestañas:** espacios de trabajo (con el icono y el color que elijas), grupos de pestañas, pestañas fijadas, restauración de sesión, búsqueda de pestañas, suspensión y descarte automático de pestañas inactivas, ventana privada, atajos configurables y color de acento.
 - **Barra lateral:** apps web (WhatsApp, Telegram, Spotify… o las que añadas) con perfil aislado, y **Aria**, un asistente de IA que resume, explica y traduce páginas. Funciona con [Ollama](https://ollama.com) en local (nada sale del equipo) o, opcionalmente, con un proveedor gratuito en la nube (Groq, OpenRouter, Gemini).
 - **Sincronización sin servidor:** marcadores, accesos rápidos, apps laterales, sitios permitidos y ajustes entre tus PC mediante una carpeta compartida (OneDrive, Dropbox, Syncthing…), cifrada con AES-256-GCM. **Flow**: envía una pestaña a tus otros dispositivos.
 
