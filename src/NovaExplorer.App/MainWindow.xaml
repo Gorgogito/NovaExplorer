@@ -1,0 +1,128 @@
+<Window x:Class="NovaExplorer.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="NovaExplorer" Width="1280" Height="800" MinWidth="520" MinHeight="360"
+        Background="{DynamicResource BgBrush}">
+    <Grid>
+    <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="Auto"/>
+        <ColumnDefinition Width="Auto"/>
+        <ColumnDefinition Width="*"/>
+    </Grid.ColumnDefinitions>
+
+    <!-- Barra lateral: workspaces arriba, apps web debajo -->
+    <Border x:Name="Rail" Grid.Column="0" Width="48" Background="{DynamicResource BgBrush}" BorderBrush="{DynamicResource BorderBrushNova}" BorderThickness="0,0,1,0">
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Bottom" Margin="0,0,0,8">
+                <Button x:Name="AddWsBtn" AutomationProperties.AutomationId="AddWsBtn" Style="{StaticResource ToolButton}" Content="&#xE710;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" ToolTip="Nuevo workspace" Click="AddWorkspace_Click" Margin="0,2"/>
+            </StackPanel>
+            <ScrollViewer VerticalScrollBarVisibility="Hidden">
+                <StackPanel>
+                    <StackPanel x:Name="WorkspaceStack" Margin="0,8,0,0"/>
+                    <Border Height="1" Background="{DynamicResource BorderBrushNova}" Margin="10,8"/>
+                    <StackPanel x:Name="AppStack"/>
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+    </Border>
+
+    <!-- Panel de apps web (WhatsApp, Telegram, Spotify…) -->
+    <Border x:Name="PanelBorder" Grid.Column="1" Width="400" Visibility="Collapsed" BorderBrush="{DynamicResource BorderBrushNova}" BorderThickness="0,0,1,0">
+        <Grid x:Name="PanelHost" Background="{DynamicResource SurfaceBrush}"/>
+    </Border>
+
+    <Grid Grid.Column="2">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="2"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Barra de pestañas -->
+        <DockPanel Grid.Row="0" Background="{DynamicResource BgBrush}" Margin="6,6,6,0">
+            <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Content="&#xE710;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" ToolTip="Nueva pestaña (Ctrl+T)"
+                    Click="NewTab_Click" Margin="4,0,0,0" VerticalAlignment="Center"/>
+            <ItemsControl x:Name="GroupBar" DockPanel.Dock="Left" VerticalAlignment="Center">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Background="{Binding Brush}" CornerRadius="10" Padding="9,3" Margin="0,0,6,0" Cursor="Hand"
+                                MouseLeftButtonUp="GroupChip_Click" MouseRightButtonUp="GroupChip_RightClick" Tag="{Binding}">
+                            <TextBlock Text="{Binding Label}" Foreground="White" FontSize="11.5" FontWeight="SemiBold"/>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <ListBox x:Name="TabStrip" Background="Transparent" BorderThickness="0"
+                     ItemContainerStyle="{StaticResource TabItemStyle}"
+                     ScrollViewer.HorizontalScrollBarVisibility="Hidden" ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                     SelectionChanged="TabStrip_SelectionChanged" PreviewMouseDown="TabStrip_PreviewMouseDown" PreviewMouseRightButtonUp="TabStrip_PreviewMouseRightButtonUp">
+                <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <Grid Background="Transparent">
+                            <DockPanel LastChildFill="True">
+                                <Button x:Name="closeBtn" DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Content="&#xE711;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10"
+                                        Width="20" Height="20" Tag="{Binding}" Click="CloseTab_Click"/>
+                                <Image x:Name="fav" DockPanel.Dock="Left" Source="{Binding Favicon}" Width="16" Height="16" Margin="0,0,8,0"/>
+                                <TextBlock x:Name="ttl" Text="{Binding Title}" Foreground="{DynamicResource TextBrush}" FontSize="12.5"
+                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <Border Height="3" VerticalAlignment="Bottom" Background="{Binding GroupBrush}" CornerRadius="1.5" Margin="-6,0,0,-2" IsHitTestVisible="False"/>
+                        </Grid>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding Pinned}" Value="True">
+                                <Setter TargetName="closeBtn" Property="Visibility" Value="Collapsed"/>
+                                <Setter TargetName="ttl" Property="Visibility" Value="Collapsed"/>
+                                <Setter TargetName="fav" Property="Margin" Value="0"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsSuspended}" Value="True">
+                                <Setter TargetName="ttl" Property="Opacity" Value="0.5"/>
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+
+        <!-- Barra de herramientas -->
+        <Grid Grid.Row="1" Background="{DynamicResource SurfaceBrush}" Height="46">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" Orientation="Horizontal" Margin="8,0,4,0" VerticalAlignment="Center">
+                <Button x:Name="BackBtn" AutomationProperties.AutomationId="BackBtn" Style="{StaticResource ToolButton}" Content="&#xE72B;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" ToolTip="Atrás (Alt+←)" Click="Back_Click"/>
+                <Button x:Name="FwdBtn" AutomationProperties.AutomationId="FwdBtn" Style="{StaticResource ToolButton}" Content="&#xE72A;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" ToolTip="Adelante (Alt+→)" Click="Forward_Click"/>
+                <Button x:Name="ReloadBtn" AutomationProperties.AutomationId="ReloadBtn" Style="{StaticResource ToolButton}" Content="&#xE72C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" ToolTip="Recargar (F5)" Click="Reload_Click"/>
+            </StackPanel>
+            <TextBox x:Name="AddressBar" AutomationProperties.AutomationId="AddressBar" Grid.Column="1" Style="{StaticResource AddressBox}" Height="32" Margin="4,0"
+                     GotKeyboardFocus="AddressBar_GotKeyboardFocus" PreviewMouseLeftButtonDown="AddressBar_PreviewMouseDown"
+                     KeyDown="AddressBar_KeyDown"/>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="4,0,8,0" VerticalAlignment="Center">
+                <Button x:Name="ShieldBtn" AutomationProperties.AutomationId="ShieldBtn" Style="{StaticResource ToolButton}" Width="Auto" MinWidth="32" Padding="8,0"
+                        ToolTip="Protección" Click="Shield_Click">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xEA18;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="ShieldCount" FontSize="12" Margin="5,0,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <Button x:Name="StarBtn" AutomationProperties.AutomationId="StarBtn" Style="{StaticResource ToolButton}" Content="&#xE734;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" ToolTip="Añadir marcador (Ctrl+D)" Click="Star_Click"/>
+                <Button x:Name="MenuBtn" AutomationProperties.AutomationId="MenuBtn" Style="{StaticResource ToolButton}" Content="&#xE712;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" ToolTip="Menú" Click="Menu_Click"/>
+            </StackPanel>
+        </Grid>
+
+        <ProgressBar x:Name="Progress" Grid.Row="2" IsIndeterminate="True" Visibility="Hidden" Height="2" BorderThickness="0"
+                     Foreground="{DynamicResource AccentBrush}" Background="Transparent"/>
+
+        <!-- Contenido: un WebView2 por pestaña -->
+        <Grid x:Name="ContentHost" Grid.Row="3" Background="{DynamicResource BgBrush}"/>
+    </Grid>
+    </Grid>
+</Window>

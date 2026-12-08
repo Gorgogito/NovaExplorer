@@ -1,0 +1,110 @@
+#if DEBUG
+using System.IO;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Threading;
+
+namespace NovaExplorer.App;
+
+// Solo en compilaciones Debug: permite a las pruebas automáticas dar órdenes sin teclado simulado.
+// Se activa con NOVA_TEST_CMDS=<archivo de órdenes>; el estado se escribe en <archivo>.state.json.
+public partial class MainWindow
+{
+    private int _cmdLines;
+    private static bool _hookTaken;
+
+    private void StartTestHook()
+    {
+        var path = Environment.GetEnvironmentVariable("NOVA_TEST_CMDS");
+        if (string.IsNullOrEmpty(path) || _hookTaken) return;
+        _hookTaken = true;   // solo la primera ventana lee las órdenes
+        var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        t.Tick += async (_, _) =>
+        {
+            if (!File.Exists(path)) return;
+            string[] lines;
+            try { lines = File.ReadAllLines(path); } catch (IOException) { return; }
+            while (_cmdLines < lines.Length)
+            {
+                var line = lines[_cmdLines++].Trim();
+                if (line.Length > 0) await RunTestCommand(line, path + ".state.json");
+            }
+        };
+        t.Start();
+    }
+
+    private async Task RunTestCommand(string line, string statePath)
+    {
+        var p = line.Split(' ', 3);
+        string? result = null;
+        TabModel? Tab(int i) => i >= 0 && i < _tabs.Count ? _tabs[i] : null;
+        try
+        {
+            switch (p[0])
+            {
+                case "key": HandleShortcut(p[1]); break;
+                case "ws": SwitchWorkspace(_workspaces.First(w => w.Name == p[1])); break;
+                case "open": await AddTabAsync(p[1]); break;
+                case "select": TabStrip.SelectedItem = Tab(int.Parse(p[1])); break;
+                case "close": CloseTab(Tab(int.Parse(p[1]))!); break;
+                case "pin": TogglePin(Tab(int.Parse(p[1]))!); break;
+                case "newgroup":
+                {
+                    var tab = Tab(int.Parse(p[1]))!;
+                    var info = App.Workspaces.AddGroup(tab.WorkspaceId, p[2]);
+                    _groups.Add(ToModel(info));
+                    SetGroup(tab, info.Id);
+                    AfterGroupChange();
+                    break;
+                }
+                case "addgroup":
+                {
+                    var g = _groups.First(g => g.Name == p[2]);
+                    SetGroup(Tab(int.Parse(p[1]))!, g.Id);
+                    AfterGroupChange();
+                    break;
+                }
+                case "ungroup": RemoveFromGroup(Tab(int.Parse(p[1]))!); AfterGroupChange(); break;
+                case "collapse":
+                {
+                    var g = _groups.First(g => g.Name == p[1]);
+                    g.Collapsed = !g.Collapsed;
+                    SaveGroup(g);
+                    _tabView.Refresh();
+                    break;
+                }
+                case "move": MoveToWorkspace(Tab(int.Parse(p[1]))!, _workspaces.First(w => w.Name == p[2])); break;
+                case "sweep": await SweepTabsAsync(); break;
+                case "panel": TogglePanel(p[1] == "Aria" ? AriaApp : LoadApps().First(a => a.Name == p[1])); break;
+                case "savesession": SaveSessionNow(); break;
+                case "state": break;
+                case "appjs": { var pp = line.Split(' ', 3); result = await _appViews[pp[1]].CoreWebView2.ExecuteScriptAsync(line[(pp[0].Length + pp[1].Length + 2)..]); break; }
+                case "shortcuts": Dialogs.Shortcuts(this); break;
+                case "syncdlg": Dialogs.Sync(this); break;
+                case "js": result = await _current!.Core!.ExecuteScriptAsync(line[3..]); break;
+                case "rename-ws": App.Workspaces.RenameWorkspace(_ws.Id, p[1]); break;
+            }
+        }
+        catch (Exception ex) { File.WriteAllText(statePath + ".err", line + "\n" + ex); return; }
+        await Task.Delay(300);
+        var state = new
+        {
+            cmd = line, result,
+            workspace = _ws.Name,
+            workspaces = _workspaces.Select(w => w.Name),
+            current = _current is null ? -1 : _tabs.IndexOf(_current),
+            strip = _tabView.Cast<TabModel>().Select(t => _tabs.IndexOf(t)),
+            tabs = _tabs.Select((t, i) => new
+            {
+                i, t.Title, t.Url, ws = _workspaces.FirstOrDefault(w => w.Id == t.WorkspaceId)?.Name, group = _groups.FirstOrDefault(g => g.Id == t.GroupId)?.Name,
+                t.Pinned, t.IsSuspended, discarded = t.View is null,
+            }),
+            groups = _groups.Select(g => new { g.Name, g.Count, g.Collapsed, ws = _workspaces.FirstOrDefault(w => w.Id == g.WorkspaceId)?.Name }),
+            appBlocked = _appGuards.ToDictionary(k => k.Key, v => v.Value.BlockedCount),
+            panel = PanelBorder.Visibility == Visibility.Visible ? _activeApp?.Name : null,
+            stats = new { live = TabStats().Live, suspended = TabStats().Suspended, discarded = TabStats().Discarded },
+        };
+        File.WriteAllText(statePath, JsonSerializer.Serialize(state, new JsonSerializerOptions { WriteIndented = true }));
+    }
+}
+#endif
