@@ -1,0 +1,29 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.0" />
+  </ItemGroup>
+
+
+  <!-- Motor nativo de bloqueo (Rust). Se compila con cargo y se copia a la salida de todo proyecto que referencie Core. -->
+  <PropertyGroup>
+    <NativeDir>$(MSBuildThisFileDirectory)..\..\native\nova-adblock\</NativeDir>
+    <NativeDll>$(NativeDir)target\release\nova_adblock.dll</NativeDll>
+  </PropertyGroup>
+  <Target Name="BuildNativeAdblock" BeforeTargets="BeforeBuild" Condition="Exists('$(NativeDir)Cargo.toml')">
+    <Exec Command="cargo build --release --quiet" WorkingDirectory="$(NativeDir)" ContinueOnError="false" />
+  </Target>
+  <ItemGroup>
+    <None Include="$(NativeDll)" Link="nova_adblock.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" Condition="Exists('$(NativeDll)')" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="AdBlock\Scriptlets\*.js" />
+  </ItemGroup>
+
+</Project>
