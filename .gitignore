@@ -8,3 +8,7 @@ tests/scriptlets/node_modules/
 *.db-wal
 *.db-shm
 *.log
+dist/
+installer/Output/
+tools/icon/bin/
+tools/icon/obj/

@@ -8,12 +8,22 @@
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Resource Include="..\..\assets\NovaExplorer.ico" Link="NovaExplorer.ico" />
+  </ItemGroup>
+
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <ApplicationIcon>..\..\assets\NovaExplorer.ico</ApplicationIcon>
+    <Version>1.0.0</Version>
+    <Product>NovaExplorer</Product>
+    <Company>NovaExplorer</Company>
+    <Description>NovaExplorer</Description>
+    <SatelliteResourceLanguages>es;en</SatelliteResourceLanguages>
   </PropertyGroup>
 
 </Project>
