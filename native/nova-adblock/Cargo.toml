@@ -1,0 +1,19 @@
+[package]
+name = "nova-adblock"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# Motor de bloqueo de Brave (el mismo de Brave Browser).
+adblock = { version = "0.10", features = ["css-validation"] }
+serde_json = "1"
+
+[profile.release]
+lto = true
+opt-level = 3
+codegen-units = 1
+strip = true
+panic = "unwind"
