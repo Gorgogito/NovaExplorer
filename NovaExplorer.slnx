@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/NovaExplorer.App/NovaExplorer.App.csproj" />
+    <Project Path="src/NovaExplorer.Core/NovaExplorer.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/NovaExplorer.Tests/NovaExplorer.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,10 @@
+bin/
+obj/
+.vs/
+*.user
+native/**/target/
+tests/scriptlets/node_modules/
+*.db
+*.db-wal
+*.db-shm
+*.log
