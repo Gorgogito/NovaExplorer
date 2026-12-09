@@ -23,7 +23,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <ApplicationIcon>..\..\assets\NovaExplorer.ico</ApplicationIcon>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <Product>NovaExplorer</Product>
     <Company>NovaExplorer</Company>
     <Description>NovaExplorer</Description>
