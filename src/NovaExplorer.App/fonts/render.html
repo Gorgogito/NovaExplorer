@@ -1,0 +1,20 @@
+<!DOCTYPE html><meta charset="utf-8">
+<style>@font-face{font-family:NotoEmoji;src:url(NotoColorEmoji.ttf)}</style>
+<canvas id="c"></canvas>
+<script>
+// Dibuja cada emoji en un lienzo (en color) y devuelve los PNG como URI de datos.
+async function render(id, list, style, size) {
+  const fam = style === 'noto' ? 'NotoEmoji' : '"Segoe UI Emoji"';
+  if (style === 'noto') await document.fonts.load('48px NotoEmoji', list.join(''));
+  const c = document.getElementById('c'); c.width = c.height = size;
+  const x = c.getContext('2d'); const out = [];
+  for (const e of list) {
+    x.clearRect(0, 0, size, size);
+    x.font = Math.round(size * 0.78) + 'px ' + fam;
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText(e, size / 2, size / 2 + size * 0.05);
+    out.push(c.toDataURL('image/png'));
+  }
+  chrome.webview.postMessage({ id: id, out: out });
+}
+</script>

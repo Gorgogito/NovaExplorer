@@ -19,6 +19,7 @@ public static class Dialogs
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
         };
         win.SetResourceReference(Control.BackgroundProperty, "BgBrush");
+        ThemeManager.StyleTitleBar(win);
         return win;
     }
 
@@ -314,6 +315,140 @@ public static class Dialogs
         win.Show();
     }
 
+    /// <summary>Temas (como en Opera): claro/oscuro/automático, paleta de colores, color de acento e imagen de fondo.</summary>
+    public static void Themes(Window owner)
+    {
+        var win = Base(owner, "Temas y fondos", 560, 600);
+        win.ResizeMode = ResizeMode.NoResize;
+        win.SizeToContent = SizeToContent.Height;
+        System.Windows.Media.Brush Br(string c) => (System.Windows.Media.Brush)new System.Windows.Media.BrushConverter().ConvertFromString(c)!;
+        TextBlock Head(string t, double top)
+        {
+            var l = new TextBlock { Text = t, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, top, 0, 8) };
+            l.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
+            return l;
+        }
+        TextBlock Note(string t)
+        {
+            var l = new TextBlock { Text = t, FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
+            l.SetResourceReference(TextBlock.ForegroundProperty, "SubTextBrush");
+            return l;
+        }
+        var cards = new List<(Border Bd, string Id)>();
+        void Paint()
+        {
+            foreach (var (bd, id) in cards) bd.BorderBrush = id == App.Settings.ThemeId ? (System.Windows.Media.Brush)Application.Current.FindResource("AccentBrush") : Br("#00000000");
+        }
+        void Choose(string id)
+        {
+            App.Settings.ThemeId = id;
+            ThemeManager.Apply(id, App.Settings.Accent);
+            Paint();
+        }
+        Button Card(string id, string name, FrameworkElement preview)
+        {
+            var label = new TextBlock { Text = name, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 0) };
+            label.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
+            var bd = new Border { BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(10), Padding = new Thickness(4), Child = new StackPanel { Children = { preview, label } } };
+            cards.Add((bd, id));
+            var b = new Button { Margin = new Thickness(3), Cursor = Cursors.Hand, Background = System.Windows.Media.Brushes.Transparent, BorderThickness = new Thickness(0), Content = bd };
+            b.Template = (ControlTemplate)XamlReader.Parse("<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='Button'><ContentPresenter/></ControlTemplate>");
+            AutomationProperties.SetAutomationId(b, "Theme_" + id);
+            AutomationProperties.SetName(b, name);
+            b.Click += (_, _) => Choose(id);
+            return b;
+        }
+        FrameworkElement Mini(Theme t)
+        {
+            // Vista en miniatura: barra de pestañas, página y un botón con el color de acento.
+            var g = new Grid { Width = 96, Height = 62 };
+            g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(14) });
+            g.RowDefinitions.Add(new RowDefinition());
+            var top = new Border { Background = Br(t.Surface) };
+            top.Child = new Border { Background = Br(t.TabActive), Width = 30, Height = 8, CornerRadius = new CornerRadius(3), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(6, 0, 0, 0) };
+            var page = new Border { Background = Br(t.Bg) };
+            page.Child = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = {
+                new Border { Background = Br(t.Surface), Height = 8, Width = 56, CornerRadius = new CornerRadius(4), Margin = new Thickness(0, 0, 0, 5) },
+                new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Children = {
+                    new Border { Background = Br(t.Accent), Width = 14, Height = 10, CornerRadius = new CornerRadius(3), Margin = new Thickness(2) },
+                    new Border { Background = Br(t.TabActive), Width = 14, Height = 10, CornerRadius = new CornerRadius(3), Margin = new Thickness(2) },
+                    new Border { Background = Br(t.TabActive), Width = 14, Height = 10, CornerRadius = new CornerRadius(3), Margin = new Thickness(2) } } } } };
+            Grid.SetRow(page, 1);
+            g.Children.Add(top); g.Children.Add(page);
+            return new Border { CornerRadius = new CornerRadius(6), ClipToBounds = true, Child = g };
+        }
+        void Section(IEnumerable<Theme> list, WrapPanel into)
+        {
+            foreach (var t in list) into.Children.Add(Card(t.Id, t.Name, Mini(t)));
+        }
+
+        // «Automático» muestra mitad oscuro y mitad claro.
+        var auto = new Grid { Width = 96, Height = 62 };
+        auto.ColumnDefinitions.Add(new ColumnDefinition()); auto.ColumnDefinitions.Add(new ColumnDefinition());
+        var half1 = new Border { Background = Br(ThemeManager.Find("nova-dark").Bg) };
+        var half2 = new Border { Background = Br(ThemeManager.Find("nova-light").Bg) };
+        Grid.SetColumn(half2, 1);
+        auto.Children.Add(half1); auto.Children.Add(half2);
+        var autoCard = Card(ThemeManager.SystemId, "Automático", new Border { CornerRadius = new CornerRadius(6), ClipToBounds = true, Child = auto });
+
+        var darkP = new WrapPanel(); var lightP = new WrapPanel();
+        darkP.Children.Add(autoCard);
+        Section(ThemeManager.All.Where(t => t.Dark), darkP);
+        Section(ThemeManager.All.Where(t => !t.Dark), lightP);
+
+        // Color de acento.
+        var accentRow = new WrapPanel();
+        Button Dot(string? color, string tip)
+        {
+            var inner = new Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(13), BorderThickness = new Thickness(2),
+                Background = color is null ? (System.Windows.Media.Brush)Application.Current.FindResource("SurfaceBrush") : Br(color) };
+            if (color is null) inner.Child = new TextBlock { Text = "∅", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, FontSize = 13, Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("TextBrush") };
+            var b = new Button { Margin = new Thickness(2, 0, 4, 0), Cursor = Cursors.Hand, ToolTip = tip, Background = System.Windows.Media.Brushes.Transparent, BorderThickness = new Thickness(0), Content = inner };
+            b.Template = (ControlTemplate)XamlReader.Parse("<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='Button'><ContentPresenter/></ControlTemplate>");
+            AutomationProperties.SetName(b, tip);
+            b.Click += (_, _) => { App.Settings.Accent = color; ThemeManager.Apply(App.Settings.ThemeId, color); };
+            return b;
+        }
+        accentRow.Children.Add(Dot(null, "Color del tema"));
+        foreach (var c in WorkspaceService.Palette) accentRow.Children.Add(Dot(c, c));
+
+        // Imagen de fondo de la página de nueva pestaña.
+        var wallStatus = new TextBlock { FontSize = 12, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        wallStatus.SetResourceReference(TextBlock.ForegroundProperty, "SubTextBrush");
+        void WallText() => wallStatus.Text = string.IsNullOrEmpty(App.Settings.Wallpaper) ? "Sin imagen de fondo" : "Imagen de fondo activa";
+        WallText();
+        var pick = new Button { Content = "Elegir imagen…", Padding = new Thickness(14, 5, 14, 5) };
+        AutomationProperties.SetAutomationId(pick, "Theme_PickWallpaper");
+        var clear = new Button { Content = "Quitar", Padding = new Thickness(14, 5, 14, 5), Margin = new Thickness(8, 0, 0, 0) };
+        var wallErr = new TextBlock { Foreground = System.Windows.Media.Brushes.IndianRed, FontSize = 12, Margin = new Thickness(0, 6, 0, 0) };
+        pick.Click += (_, _) =>
+        {
+            var dlg = new Microsoft.Win32.OpenFileDialog { Title = "Imagen de fondo", Filter = "Imágenes|*.jpg;*.jpeg;*.png;*.bmp;*.webp;*.gif|Todos los archivos|*.*" };
+            if (dlg.ShowDialog(win) != true) return;
+            try { App.Settings.Wallpaper = ThemeManager.ImportWallpaper(dlg.FileName); wallErr.Text = ""; WallText(); ThemeManager.Apply(App.Settings.ThemeId, App.Settings.Accent); }
+            catch (Exception ex) { wallErr.Text = "No se pudo usar esa imagen: " + ex.Message; }
+        };
+        clear.Click += (_, _) =>
+        {
+            App.Settings.Wallpaper = "";
+            try { System.IO.File.Delete(System.IO.Path.Combine(NovaExplorer.Core.AppPaths.DataDir, "wallpaper.jpg")); } catch { }
+            WallText(); ThemeManager.Apply(App.Settings.ThemeId, App.Settings.Accent);
+        };
+        var wallRow = new StackPanel { Orientation = Orientation.Horizontal, Children = { pick, clear, wallStatus } };
+
+        var close = new Button { Content = "Cerrar", Padding = new Thickness(18, 5, 18, 5), IsCancel = true, IsDefault = true, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0) };
+        var panel = new StackPanel { Margin = new Thickness(16), Children = {
+            Head("Oscuros", 0), darkP, Head("Claros", 12), lightP,
+            Head("Color de acento", 12), accentRow,
+            Head("Imagen de fondo", 14), wallRow, wallErr,
+            Note("«Automático» sigue el modo claro u oscuro de Windows. La imagen se muestra en la página de nueva pestaña."),
+            close } };
+        Paint();
+        win.Content = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        win.MaxHeight = 760;
+        win.ShowDialog();
+    }
+
     /// <summary>Iconos que se pueden elegir para un workspace: glifos de Segoe Fluent Icons (zona privada Unicode) y emojis.</summary>
     public static readonly string[] WorkspaceIcons =
     [
@@ -321,6 +456,9 @@ public static class Dialogs
         "\uE838", "\uE767", "\uE722", "\uE8F1", "\uE8D6", "\uE943", "\uE890", "\uE9D9", "\uE7B8", "\uE8EF", "\uE713", "\uE8B7",
         "\uE945", "\uE787", "\uE8C8", "\uE7EE", "\uEA8A", "\uE8F9", "\uE72D", "\uE81D",
         "🏠", "💼", "🎮", "🛒", "📚", "🎵", "🎬", "✈️", "💡", "❤️", "🔥", "🎓", "🧪", "💻", "📷", "🍳", "🏋️", "💰", "🌍", "🚀", "🎨", "🧠", "☕", "🐱",
+        "😀", "😎", "🤓", "🥳", "😴", "🤖", "👻", "👽", "💀", "🦄", "🐶", "🦊", "🐼", "🐧", "🦋", "🐢", "🌸", "🌻", "🌲", "🌈", "⭐", "🌙", "☀️", "⚡",
+        "🍕", "🍔", "🍣", "🍩", "🍎", "🍺", "🎂", "🎁", "🏆", "⚽", "🏀", "🎯", "🎲", "🎸", "🎧", "🎤", "📱", "⌚", "📺", "🔧", "🔒", "🔑", "📌", "📅",
+        "🏢", "🏫", "🏥", "🚗", "🚲", "🚂", "⛵", "🗺️", "🧭", "📈", "📝", "✅", "💬", "📧", "🛠️", "🧩",
     ];
 
     /// <summary>La fuente adecuada para un icono de workspace: Fluent para glifos, Segoe UI Emoji para emojis.</summary>
@@ -332,7 +470,7 @@ public static class Dialogs
     /// <summary>Crear o editar un workspace: nombre, icono y color. Devuelve null si se cancela.</summary>
     public static (string Name, string Glyph, string Color)? WorkspaceEditor(Window owner, string title, string name, string glyph, string color)
     {
-        var win = Base(owner, title, 440, 300);
+        var win = Base(owner, title, 470, 300);
         win.ResizeMode = ResizeMode.NoResize;
         win.SizeToContent = SizeToContent.Height;
         TextBlock Label(string t, double top)
@@ -346,29 +484,72 @@ public static class Dialogs
         var err = new TextBlock { Foreground = System.Windows.Media.Brushes.IndianRed, Margin = new Thickness(0, 6, 0, 0), FontSize = 12 };
 
         var chosenGlyph = glyph; var chosenColor = color;
-        var iconButtons = new List<(Button B, string G)>();
+        var style = App.Settings.EmojiStyle;
+        var cells = new List<(Border Bd, string G)>();
         var colorButtons = new List<(Button B, string C)>();
-        var accent = (System.Windows.Media.Brush)Application.Current.FindResource("AccentBrush");
         var hover = (System.Windows.Media.Brush)Application.Current.FindResource("HoverBrush");
         System.Windows.Media.Brush Brush(string c) => (System.Windows.Media.Brush)new System.Windows.Media.BrushConverter().ConvertFromString(c)!;
+        bool IsFluent(string g) => !EmojiRenderer.IsEmoji(g);
+        FrameworkElement Visual(string g, double size)
+        {
+            if (IsFluent(g)) return new TextBlock { Text = g, FontFamily = GlyphFont(g), FontSize = size, Foreground = Brush(chosenColor), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            if (EmojiRenderer.TryGet(g, style) is { } bmp)
+            {
+                var img = new System.Windows.Controls.Image { Source = bmp, Width = size + 6, Height = size + 6 };
+                System.Windows.Media.RenderOptions.SetBitmapScalingMode(img, System.Windows.Media.BitmapScalingMode.HighQuality);
+                return img;
+            }
+            // Mientras se dibuja en color se muestra la versión de una sola tinta.
+            var tb = new TextBlock { Text = g, FontFamily = GlyphFont(g), FontSize = size, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            tb.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
+            return tb;
+        }
+        var preview = new Border { Width = 44, Height = 44, CornerRadius = new CornerRadius(10), Margin = new Thickness(0, 0, 10, 0) };
+        preview.SetResourceReference(Border.BackgroundProperty, "SurfaceBrush");
+        AutomationProperties.SetAutomationId(preview, "WsEdit_Preview");
+        var emojiBox = new TextBox { Style = (Style)Application.Current.FindResource("AddressBox"), Width = 110, Height = 32, FontSize = 16, FontFamily = new System.Windows.Media.FontFamily("Segoe UI Emoji"), ToolTip = "Escribe o pega cualquier emoji (Win + . abre el panel de emojis de Windows)" };
+        AutomationProperties.SetAutomationId(emojiBox, "WsEdit_Emoji");
+        var settingBox = false;
+
+        async Task LoadColorAsync(IEnumerable<string> list)
+        {
+            var imgs = await EmojiRenderer.GetAsync(list.Where(EmojiRenderer.IsEmoji), style);
+            foreach (var (bd, g) in cells) if (imgs.ContainsKey(g)) bd.Child = Visual(g, 22);
+            Paint();
+        }
 
         void Paint()
         {
-            foreach (var (b, g) in iconButtons) { var sel = g == chosenGlyph; ((Border)b.Content).BorderBrush = sel ? Brush(chosenColor) : System.Windows.Media.Brushes.Transparent; ((Border)b.Content).Background = sel ? hover : System.Windows.Media.Brushes.Transparent; ((TextBlock)((Border)b.Content).Child).Foreground = g[0] >= '\uE000' && g[0] <= '\uF8FF' ? Brush(chosenColor) : (System.Windows.Media.Brush)Application.Current.FindResource("TextBrush"); }
+            foreach (var (bd, g) in cells)
+            {
+                var sel = g == chosenGlyph;
+                bd.BorderBrush = sel ? Brush(chosenColor) : System.Windows.Media.Brushes.Transparent;
+                bd.Background = sel ? hover : System.Windows.Media.Brushes.Transparent;
+                if (bd.Child is TextBlock tb && IsFluent(g)) tb.Foreground = Brush(chosenColor);
+            }
             foreach (var (b, c) in colorButtons) ((Border)b.Content).BorderBrush = c == chosenColor ? (System.Windows.Media.Brush)Application.Current.FindResource("TextBrush") : System.Windows.Media.Brushes.Transparent;
+            preview.Child = Visual(chosenGlyph, 26);
+            if (EmojiRenderer.IsEmoji(chosenGlyph) && EmojiRenderer.TryGet(chosenGlyph, style) is null)
+            {
+                var wanted = chosenGlyph;
+                _ = win.Dispatcher.InvokeAsync(async () =>
+                {
+                    var r = await EmojiRenderer.GetAsync([wanted], style);
+                    if (r.ContainsKey(wanted) && chosenGlyph == wanted) preview.Child = Visual(wanted, 26);
+                });
+            }
         }
 
-        var icons = new WrapPanel { Width = 392 };
+        var icons = new WrapPanel { Width = 396 };
         for (var i = 0; i < WorkspaceIcons.Length; i++)
         {
             var g = WorkspaceIcons[i];
-            var tb = new TextBlock { Text = g, FontFamily = GlyphFont(g), FontSize = 20, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-            var b = new Button { Width = 44, Height = 44, Margin = new Thickness(1), Background = System.Windows.Media.Brushes.Transparent, BorderThickness = new Thickness(0), Cursor = Cursors.Hand,
-                Content = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(2), Child = tb, Width = 42, Height = 42 } };
+            var bd = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(2), Child = Visual(g, 20), Width = 42, Height = 42 };
+            var b = new Button { Width = 44, Height = 44, Margin = new Thickness(1), Background = System.Windows.Media.Brushes.Transparent, BorderThickness = new Thickness(0), Cursor = Cursors.Hand, Content = bd };
             b.Template = (ControlTemplate)XamlReader.Parse("<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='Button'><ContentPresenter/></ControlTemplate>");
             AutomationProperties.SetAutomationId(b, "WsIcon_" + i);
-            b.Click += (_, _) => { chosenGlyph = g; Paint(); };
-            iconButtons.Add((b, g));
+            b.Click += (_, _) => { chosenGlyph = g; settingBox = true; emojiBox.Text = ""; settingBox = false; Paint(); };
+            cells.Add((bd, g));
             icons.Children.Add(b);
         }
         var colors = new WrapPanel();
@@ -383,8 +564,35 @@ public static class Dialogs
             colorButtons.Add((b, c));
             colors.Children.Add(b);
         }
-        if (!WorkspaceIcons.Contains(chosenGlyph)) chosenGlyph = WorkspaceIcons[0];
+        // Un emoji propio (que no está en la lista) se muestra en el cuadro de texto.
+        if (!WorkspaceIcons.Contains(chosenGlyph) && EmojiRenderer.IsEmoji(chosenGlyph)) { settingBox = true; emojiBox.Text = chosenGlyph; settingBox = false; }
+        else if (!WorkspaceIcons.Contains(chosenGlyph)) chosenGlyph = WorkspaceIcons[0];
+        emojiBox.TextChanged += (_, _) =>
+        {
+            if (settingBox) return;
+            var g = EmojiRenderer.FirstElement(emojiBox.Text);
+            if (g.Length == 0) return;
+            chosenGlyph = g; Paint();
+        };
+
+        var styleBox = new ComboBox { Width = 150, Height = 30, VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0), ToolTip = "Aspecto de los emojis" };
+        styleBox.Items.Add("Emojis de Windows"); styleBox.Items.Add("Emojis de Google (Noto)");
+        styleBox.SelectedIndex = style == "noto" ? 1 : 0;
+        AutomationProperties.SetAutomationId(styleBox, "WsEdit_Style");
+        styleBox.SelectionChanged += (_, _) =>
+        {
+            var ns = styleBox.SelectedIndex == 1 ? "noto" : "windows";
+            if (ns == style) return;
+            style = ns; App.Settings.EmojiStyle = ns;
+            foreach (var (bd, g) in cells) if (EmojiRenderer.IsEmoji(g)) bd.Child = Visual(g, 22);
+            Paint();
+            _ = LoadColorAsync(WorkspaceIcons);
+        };
+        var emojiRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0), Children = { preview, emojiBox, styleBox } };
+        var hint = new TextBlock { Text = "Escribe o pega cualquier emoji. Win + . abre el panel de emojis de Windows.", FontSize = 11, Margin = new Thickness(0, 4, 0, 0), TextWrapping = TextWrapping.Wrap };
+        hint.SetResourceReference(TextBlock.ForegroundProperty, "SubTextBrush");
         Paint();
+        win.Loaded += (_, _) => _ = LoadColorAsync(WorkspaceIcons.Append(chosenGlyph));
 
         (string, string, string)? result = null;
         var ok = new Button { Content = "Guardar", Padding = new Thickness(16, 5, 16, 5), IsDefault = true, Margin = new Thickness(0, 0, 8, 0) };
@@ -396,7 +604,7 @@ public static class Dialogs
             result = (box.Text.Trim(), chosenGlyph, chosenColor); win.Close();
         };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0), Children = { ok, cancel } };
-        var panel = new StackPanel { Margin = new Thickness(16), Children = { Label("Nombre", 0), box, err, Label("Icono", 10), icons, Label("Color", 10), colors, buttons } };
+        var panel = new StackPanel { Margin = new Thickness(16), Children = { Label("Nombre", 0), box, err, Label("Icono", 10), new ScrollViewer { Content = icons, MaxHeight = 236, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }, emojiRow, hint, Label("Color", 10), colors, buttons } };
         win.Content = panel;
         win.Loaded += (_, _) => { box.Focus(); box.SelectAll(); };
         win.ShowDialog();

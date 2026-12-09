@@ -33,6 +33,23 @@ public partial class MainWindow
                 ToolTip = ws.Name,
                 Tag = ws,
             };
+            if (EmojiRenderer.IsEmoji(ws.Glyph))
+            {
+                // Emoji en color (se dibuja una vez y queda en caché); mientras tanto, la versión de una sola tinta.
+                var style = App.Settings.EmojiStyle;
+                var glyph = ws.Glyph;
+                void Show(System.Windows.Media.Imaging.BitmapSource bmp)
+                {
+                    var img = new System.Windows.Controls.Image { Source = bmp, Width = 22, Height = 22 };
+                    RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
+                    btn.Content = img;
+                }
+                if (EmojiRenderer.TryGet(glyph, style) is { } cached) Show(cached);
+                else _ = EmojiRenderer.GetAsync([glyph], style).ContinueWith(t =>
+                {
+                    if (t.Result.TryGetValue(glyph, out var bmp)) Dispatcher.BeginInvoke(() => Show(bmp));
+                }, TaskScheduler.Default);
+            }
             AutomationProperties.SetAutomationId(btn, "Ws_" + ws.Name);
             AutomationProperties.SetName(btn, ws.Name);
             btn.Click += (_, _) => SwitchWorkspace(ws);

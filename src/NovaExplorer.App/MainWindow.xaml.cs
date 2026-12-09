@@ -56,7 +56,22 @@ public partial class MainWindow : Window
 
         Loaded += async (_, _) => await StartAsync(startUrl);
         PreviewKeyDown += Window_PreviewKeyDown;
-        Action onSyncChanged = () => Dispatcher.BeginInvoke(() => { RebuildApps(); });
+        Action onSyncChanged = () => Dispatcher.BeginInvoke(() =>
+        {
+            RebuildApps();
+            // Otro dispositivo pudo cambiar el tema o el acento.
+            if (ThemeManager.CurrentId != App.Settings.ThemeId || (ThemeManager.CurrentAccent ?? "") != (App.Settings.Accent ?? "")) ThemeManager.Apply(App.Settings.ThemeId, App.Settings.Accent);
+        });
+        Action onTheme = () => Dispatcher.BeginInvoke(() =>
+        {
+            RefreshNewTabPages();
+            // Estos elementos toman los colores al construirse: se rehacen con el tema nuevo.
+            if (!_isPrivate) { RebuildRail(); RebuildApps(); }
+            UpdateShield();
+            if (_current is not null) RefreshChrome();
+        });
+        ThemeManager.Changed += onTheme;
+        ThemeManager.StyleTitleBar(this);
         if (ReferenceEquals(_primary, this)) { SyncManager.DataChanged += onSyncChanged; SyncManager.StartAuto(); }
         Action onStatus = () => Dispatcher.BeginInvoke(UpdateShield);
         App.AdBlock.StatusChanged += onStatus;
@@ -65,6 +80,7 @@ public partial class MainWindow : Window
         Closed += (_, _) =>
         {
             App.AdBlock.StatusChanged -= onStatus;
+            ThemeManager.Changed -= onTheme;
             _sweepTimer.Stop();
             _sessionTimer.Stop();
             SaveSessionNow();
@@ -131,7 +147,7 @@ public partial class MainWindow : Window
                 UserDataFolder = _isPrivate ? PrivateFolder : UserDataFolder,
                 IsInPrivateModeEnabled = _isPrivate,
             },
-            DefaultBackgroundColor = ThemeManager.IsDark ? System.Drawing.Color.FromArgb(0x1B, 0x1C, 0x20) : System.Drawing.Color.FromArgb(0xE9, 0xEA, 0xEE),
+            DefaultBackgroundColor = System.Drawing.ColorTranslator.FromHtml(ThemeManager.Current.Bg),
         };
         tab.View = view;
         tab.Guard = new TabGuard();
@@ -215,7 +231,7 @@ public partial class MainWindow : Window
         tab.Title = "Nueva pestaña";
         tab.Favicon = null;
         if (tab.Core is null) return;
-        tab.Core.NavigateToString(NewTabPage.Build(App.SpeedDial.GetAll(), ThemeManager.IsDark, App.Token));
+        tab.Core.NavigateToString(NewTabPage.Build(App.SpeedDial.GetAll(), ThemeManager.Current, ThemeManager.WallpaperDataUri(App.Settings.Wallpaper), App.Token));
         if (tab == _current) RefreshChrome();
     }
 
@@ -375,7 +391,7 @@ public partial class MainWindow : Window
         menu.Items.Add(Item("Historial", () => OpenLibrary(LibraryMode.History), "Ctrl+H"));
         menu.Items.Add(Item("Añadir a Speed Dial", AddToSpeedDial));
         menu.Items.Add(new Separator());
-        menu.Items.Add(Item(ThemeManager.IsDark ? "Tema claro" : "Tema oscuro", ToggleTheme));
+        menu.Items.Add(Item("Temas y fondos…", () => Dialogs.Themes(this)));
         menu.Items.Add(new Separator());
         menu.Items.Add(Item("Buscar en pestañas", OpenTabSearch, ShortcutMap.Display(App.Shortcuts.Get("tabsearch"))));
         if (!_isPrivate)
@@ -385,16 +401,6 @@ public partial class MainWindow : Window
             var saver = new MenuItem { Header = "Ahorro de recursos (suspender pestañas inactivas)", IsCheckable = true, IsChecked = App.Settings.ResourceSaver, ToolTip = $"Activas: {live} · suspendidas: {susp} · descartadas: {disc}" };
             saver.Click += (_, _) => App.Settings.ResourceSaver = saver.IsChecked;
             menu.Items.Add(saver);
-            var accent = new MenuItem { Header = "Color de acento" };
-            foreach (var c in WorkspaceService.Palette)
-            {
-                var color = c;
-                var mi = Item("●", () => { App.Settings.Accent = color; ThemeManager.Apply(ThemeManager.IsDark, color); });
-                mi.Foreground = Brush(c);
-                accent.Items.Add(mi);
-            }
-            accent.Items.Add(Item("Predeterminado", () => { App.Settings.Accent = null; ThemeManager.Apply(ThemeManager.IsDark, null); }));
-            menu.Items.Add(accent);
         }
         if (!_isPrivate)
         {
@@ -427,10 +433,8 @@ public partial class MainWindow : Window
         foreach (var t in _tabs.Where(t => t.IsNewTab)) ShowNewTab(t);
     }
 
-    private void ToggleTheme()
+    private void RefreshNewTabPages()
     {
-        App.Settings.DarkTheme = !ThemeManager.IsDark;
-        ThemeManager.Apply(App.Settings.DarkTheme, App.Settings.Accent);
         foreach (var t in _tabs.Where(t => t.IsNewTab && t.Core is not null)) ShowNewTab(t);
     }
 

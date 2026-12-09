@@ -95,6 +95,23 @@ public class ServiceTests : IDisposable
         s.DarkTheme = false;
         Assert.False(s.DarkTheme);
     }
+
+    [Fact]
+    public void ThemeId_DefaultsFromLegacySetting_AndEmojiStyleIsValidated()
+    {
+        var s = new SettingsService(_db);
+        Assert.Equal("nova-dark", s.ThemeId);
+        s.DarkTheme = false;
+        Assert.Equal("nova-light", s.ThemeId);          // ajuste antiguo claro/oscuro
+        s.ThemeId = "ocean";
+        Assert.Equal("ocean", s.ThemeId);
+        Assert.Equal("windows", s.EmojiStyle);
+        s.EmojiStyle = "noto";
+        Assert.Equal("noto", s.EmojiStyle);
+        s.EmojiStyle = "otra-cosa";
+        Assert.Equal("windows", s.EmojiStyle);
+        Assert.Equal("", s.Wallpaper);
+    }
 }
 
 public class UrlCleanerTests

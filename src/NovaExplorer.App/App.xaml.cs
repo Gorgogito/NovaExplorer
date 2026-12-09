@@ -35,7 +35,7 @@ public partial class App : Application
         Flow = new FlowService(Settings, Sync);
         AdBlock = new AdBlockService(Db, Settings);
         _ = AdBlock.InitializeAsync();
-        ThemeManager.Apply(Settings.DarkTheme, Settings.Accent);
+        ThemeManager.Apply(Settings.ThemeId, Settings.Accent);
 
         // NovaExplorer.exe <url|búsqueda>: abre esa dirección en la primera pestaña.
         var start = UrlResolver.Resolve(e.Args.FirstOrDefault(), Settings.SearchTemplate);

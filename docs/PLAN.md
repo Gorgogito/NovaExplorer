@@ -147,3 +147,11 @@ Condiciones: compilación **Debug**, un solo equipo (Windows 11, 4 GB de VRAM), 
 - Se guarda en las columnas `glyph` y `color` ya existentes (sin migración). `WorkspaceService.UpdateWorkspace` valida que no haya valores vacíos. La fuente se elige según el carácter (zona privada Unicode → Fluent; resto → Segoe UI Emoji).
 - Los workspaces **no** se sincronizan entre dispositivos (decisión previa, no cambia).
 - Nueva variable de entorno `NOVA_DATA_DIR` (`AppPaths.DataDir`): redirige base de datos, listas del bloqueador y perfiles de WebView2. Sirve para probar sin tocar los datos reales y para un uso portátil.
+
+## Emojis de color, emoji libre y temas (2026-12-08)
+
+- **Emoji libre:** el editor de workspace tiene un cuadro donde se escribe o pega cualquier emoji (se toma el primer carácter visible; Win + . abre el panel de Windows). Hay 96 emojis en la lista.
+- **Emojis de color:** WPF solo dibuja emojis monocromos, así que `EmojiRenderer` los pinta con un WebView2 temporal (lienzo con `fillText`, que sí soporta fuentes de color) y guarda un PNG de 64 px por emoji en `emoji-cache\`. El WebView2 se libera tras cada tanda (cero procesos extra en reposo; con la caché llena no se crea nunca). Dos estilos: **Windows** (Segoe UI Emoji) y **Google** (Noto Color Emoji, OFL, incluida en `fonts\`, 25 MB). Ajuste `emoji_style`, sincronizado.
+- **El estilo de WhatsApp (Apple) no se puede incluir:** es propietario. Noto es lo más parecido libre (WhatsApp en Android usa Noto o el propio de WhatsApp según versión).
+- **Temas (como Opera):** `ThemeManager.All` define 12 temas (7 oscuros, 5 claros) más «Automático» (sigue a Windows en vivo). Cada uno trae sus colores de interfaz, color de acento y fondo de la nueva pestaña (degradado). Diálogo «Temas y fondos…»: tarjetas con vista previa, color de acento que sustituye al del tema e **imagen de fondo propia** (se reduce a JPEG ≤ 1,4 MB y se incrusta en la página; las tarjetas pasan a ser translúcidas). La barra de título de Windows también toma el tema (DWM). Ajustes `theme_id` (sincronizado), `accent` y `wallpaper` (local).
+- Al cambiar de tema se rehacen el carril, las apps laterales y la nueva pestaña (tomaban los colores al construirse).

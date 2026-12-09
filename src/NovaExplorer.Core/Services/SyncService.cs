@@ -34,7 +34,7 @@ public sealed class SyncPasswordException(string message) : Exception(message);
 public sealed class SyncService(NovaDatabase db, SettingsService settings)
 {
     public static readonly string[] SyncedSettings =
-        ["theme", "search", "https_upgrade", "strip_tracking", "resource_saver", "accent", "aria_model", "shortcuts"];
+        ["theme", "theme_id", "emoji_style", "search", "https_upgrade", "strip_tracking", "resource_saver", "accent", "aria_model", "shortcuts"];
 
     public const string FileExtension = ".nsync";
 

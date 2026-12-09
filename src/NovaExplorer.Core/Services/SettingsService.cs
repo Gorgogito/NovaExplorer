@@ -58,6 +58,27 @@ public sealed class SettingsService(NovaDatabase db)
         set => Set("resource_saver", value ? "1" : "0");
     }
 
+    /// <summary>Id del tema elegido ("system" sigue al de Windows). Sin valor: se deduce del ajuste antiguo claro/oscuro.</summary>
+    public string ThemeId
+    {
+        get => Get("theme_id") is { Length: > 0 } id ? id : (DarkTheme ? "nova-dark" : "nova-light");
+        set => Set("theme_id", value);
+    }
+
+    /// <summary>Imagen de fondo de la página de nueva pestaña (ruta de la copia reducida) o vacío.</summary>
+    public string Wallpaper
+    {
+        get => Get("wallpaper") ?? "";
+        set => Set("wallpaper", value);
+    }
+
+    /// <summary>Estilo de los emojis de color: "windows" o "noto" (Google).</summary>
+    public string EmojiStyle
+    {
+        get => Get("emoji_style") == "noto" ? "noto" : "windows";
+        set => Set("emoji_style", value == "noto" ? "noto" : "windows");
+    }
+
     /// <summary>Color de acento personalizado (#RRGGBB) o null para el del tema.</summary>
     public string? Accent
     {

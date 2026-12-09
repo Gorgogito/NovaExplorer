@@ -85,3 +85,9 @@ docs/PLAN.md            Plan, decisiones, estado de cada fase y medidas de rendi
 - Faltan algunos scriptlets de uBlock Origin (`json-edit*`, `xml-prune`, `m3u-prune`…); el bloqueo de anuncios de YouTube se verificó con dos vídeos y puede requerir ajustes si YouTube cambia.
 - Los navegadores basados en WebView2 consumen más memoria base que uno nativo (≈500 MB con una pestaña vacía); las pestañas inactivas se descartan para compensarlo.
 - Los scriptlets y la IA en la nube no se han probado contra todos los sitios y proveedores. Detalles y medidas en [docs/PLAN.md](docs/PLAN.md).
+
+## Temas y emojis
+
+- **Temas:** menú ⋯ → «Temas y fondos…». 12 temas, modo automático (sigue a Windows), color de acento e imagen de fondo para la nueva pestaña.
+- **Iconos de workspace:** glifos, 96 emojis o cualquier emoji que escribas; en color, estilo Windows o Google (Noto).
+- La fuente *Noto Color Emoji* (Google, licencia SIL OFL 1.1, ver `src/NovaExplorer.App/fonts/OFL-NotoColorEmoji.txt`) se distribuye con la aplicación.

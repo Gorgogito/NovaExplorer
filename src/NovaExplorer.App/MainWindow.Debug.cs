@@ -82,6 +82,9 @@ public partial class MainWindow
                 case "shortcuts": Dialogs.Shortcuts(this); break;
                 case "syncdlg": Dialogs.Sync(this); break;
                 case "wsnew": AddWorkspace_Click(this, new RoutedEventArgs()); break;
+                case "wall": App.Settings.Wallpaper = p.Length > 1 ? ThemeManager.ImportWallpaper(line[5..]) : ""; ThemeManager.Apply(App.Settings.ThemeId, App.Settings.Accent); break;
+                case "themes": Dialogs.Themes(this); break;
+                case "theme": App.Settings.ThemeId = p[1]; ThemeManager.Apply(p[1], App.Settings.Accent); break;
                 case "wsedit": EditWorkspace(_workspaces.First(w => w.Name == p[1])); break;
                 case "js": result = await _current!.Core!.ExecuteScriptAsync(line[3..]); break;
                 case "rename-ws": App.Workspaces.RenameWorkspace(_ws.Id, p[1]); break;
