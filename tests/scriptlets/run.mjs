@@ -279,6 +279,16 @@ await test('argumentos con " y \' y \\ se interpretan bien', () => {
   return ev(sb, 'fetch("https://e.com/q").then(r=>r.text())').then(t => eq(t, "it's \\ ok"));
 });
 
+// ── 10. Propiedades añadidas a un prototipo no aparecen en for..in (regresión de Outlook) ──
+for (const file of ['set-constant', 'trusted-set-constant']) {
+  await test(file + ': Object.prototype.x no es enumerable', () => {
+    const sb = sandbox();
+    run(sb, file, ['Object.prototype.showNativeAdFormat', '0']);
+    eq(ev(sb, '(function(){var out=[];for(var k in {a:1})out.push(k);return JSON.stringify(out);})()'), '["a"]');
+    eq(ev(sb, '({}).showNativeAdFormat'), 0);
+  });
+}
+
 console.log(results.join('\n'));
 console.log(`\n${passed} correctas, ${failed} con error`);
 process.exit(failed ? 1 : 0);

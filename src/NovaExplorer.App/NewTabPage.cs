@@ -31,7 +31,7 @@ public static class NewTabPage
             sb.Append($"""
                 <a class="tile" href="{url}" data-url="{url}">
                   <button class="rm" title="Quitar">&times;</button>
-                  <div class="icon">{letter}</div>
+                  {(FaviconStore.DataUri(i.Url) is { } ico ? $"<div class=\"icon site\"><img src=\"{ico}\" alt=\"\"></div>" : $"<div class=\"icon\">{letter}</div>")}
                   <div class="t">{title}</div><div class="h">{host}</div>
                 </a>
                 """);
@@ -52,6 +52,7 @@ public static class NewTabPage
             color:{{text}};{{blur}};transition:background .15s,transform .15s}.tile:hover{background:{{hover}};transform:translateY(-2px)}
             .icon{width:52px;height:52px;border-radius:14px;background:{{accent}};color:#fff;font-size:24px;font-weight:600;
             display:flex;align-items:center;justify-content:center;margin:0 auto 10px}
+            .icon.site{background:rgba(127,127,127,.16)}.icon.site img{width:32px;height:32px}
             .t{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.h{font-size:11px;color:{{sub}};margin-top:2px;
             white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
             .rm{position:absolute;top:6px;right:6px;border:0;background:transparent;color:{{sub}};font-size:16px;cursor:pointer;

@@ -349,7 +349,7 @@ public partial class MainWindow
         foreach (var s in saved)
         {
             var wsId = _workspaces.Any(w => w.Id == s.WorkspaceId) ? s.WorkspaceId : _workspaces[0].Id;
-            var tab = new TabModel { Url = s.Url, Title = s.Title, WorkspaceId = wsId, Pinned = s.Pinned };
+            var tab = new TabModel { Url = s.Url, Title = s.Title, WorkspaceId = wsId, Pinned = s.Pinned, Favicon = FaviconStore.TryGet(s.Url) };
             if (s.GroupId is { } gid && _groups.FirstOrDefault(g => g.Id == gid) is { } g && g.WorkspaceId == wsId)
             {
                 tab.GroupId = gid;

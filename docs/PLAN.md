@@ -155,3 +155,8 @@ Condiciones: compilación **Debug**, un solo equipo (Windows 11, 4 GB de VRAM), 
 - **El estilo de WhatsApp (Apple) no se puede incluir:** es propietario. Noto es lo más parecido libre (WhatsApp en Android usa Noto o el propio de WhatsApp según versión).
 - **Temas (como Opera):** `ThemeManager.All` define 12 temas (7 oscuros, 5 claros) más «Automático» (sigue a Windows en vivo). Cada uno trae sus colores de interfaz, color de acento y fondo de la nueva pestaña (degradado). Diálogo «Temas y fondos…»: tarjetas con vista previa, color de acento que sustituye al del tema e **imagen de fondo propia** (se reduce a JPEG ≤ 1,4 MB y se incrusta en la página; las tarjetas pasan a ser translúcidas). La barra de título de Windows también toma el tema (DWM). Ajustes `theme_id` (sincronizado), `accent` y `wallpaper` (local).
 - Al cambiar de tema se rehacen el carril, las apps laterales y la nueva pestaña (tomaban los colores al construirse).
+
+## Correcciones: Outlook e iconos de sitio (2026-12-10)
+
+- **Outlook «Something went wrong» (`a[e] is not a function`):** la regla `outlook.live.com##+js(set, Object.prototype.showNativeAdFormat, 0)` creaba con nuestro `set-constant` una propiedad **enumerable** en `Object.prototype`, que aparecía en todos los `for..in` de la página. Ahora las propiedades nuevas en un prototipo no son enumerables (`enumFor` en `_common.js`); con prueba de regresión.
+- **Iconos en pestañas:** nunca salían porque `BitmapImage.Freeze()` falla con el flujo de WebView2; se copia a memoria antes. `FaviconStore` guarda un PNG por host (accesos directos y pestañas restauradas); para accesos directos no visitados pide `/favicon.ico` al propio sitio. Sin icono se muestra un globo.

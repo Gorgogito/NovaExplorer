@@ -44,7 +44,7 @@ public partial class MainWindow
             {
                 case "key": HandleShortcut(p[1]); break;
                 case "ws": SwitchWorkspace(_workspaces.First(w => w.Name == p[1])); break;
-                case "open": await AddTabAsync(p[1]); break;
+                case "open": await AddTabAsync(p.Length > 1 ? p[1] : null); break;
                 case "select": TabStrip.SelectedItem = Tab(int.Parse(p[1])); break;
                 case "close": CloseTab(Tab(int.Parse(p[1]))!); break;
                 case "pin": TogglePin(Tab(int.Parse(p[1]))!); break;

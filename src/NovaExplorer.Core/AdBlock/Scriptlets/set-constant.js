@@ -12,6 +12,6 @@
   else return;
   /*COMMON*/
   walk(window,chain.split('.'),function(o,p){
-    try{Object.defineProperty(o,p,{configurable:true,enumerable:true,get:function(){return value;},set:function(){}});}catch(e){}
+    try{Object.defineProperty(o,p,{configurable:true,enumerable:enumFor(o,p),get:function(){return value;},set:function(){}});}catch(e){}
   });
 })();

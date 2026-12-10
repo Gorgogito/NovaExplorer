@@ -118,7 +118,7 @@ public partial class MainWindow : Window
     private async Task<TabModel> AddTabAsync(string? url, bool select = true, long? workspaceId = null, long? groupId = null)
     {
         var tab = new TabModel { IsNewTab = url is null, Url = url ?? "", WorkspaceId = workspaceId ?? _ws.Id };
-        if (url is not null) tab.Title = url;
+        if (url is not null) { tab.Title = url; tab.Favicon = FaviconStore.TryGet(url); }
         var at = _tabs.Count;
         if (_current is { } c && c.WorkspaceId == tab.WorkspaceId && !c.Pinned && _tabs.IndexOf(c) >= 0)
         {
@@ -203,15 +203,14 @@ public partial class MainWindow : Window
             {
                 using var s = await core.GetFaviconAsync(CoreWebView2FaviconImageFormat.Png);
                 if (s is null) { tab.Favicon = null; return; }
-                var bmp = new BitmapImage();
-                bmp.BeginInit();
-                bmp.CacheOption = BitmapCacheOption.OnLoad;
-                bmp.StreamSource = s;
-                bmp.EndInit();
-                bmp.Freeze();
+                // El flujo de WebView2 no permite inmovilizar la imagen (y sin eso fallaba): se copia primero a memoria.
+                using var ms = new MemoryStream();
+                await s.CopyToAsync(ms);
+                if (FaviconStore.Decode(ms.ToArray()) is not { } bmp) { tab.Favicon = null; return; }
                 tab.Favicon = bmp;
+                if (!_isPrivate) FaviconStore.Save(core.Source, bmp);
             }
-            catch { tab.Favicon = null; }
+            catch (Exception ex) { Diag.Log("favicon error: " + ex); tab.Favicon = null; }
         };
         core.NewWindowRequested += async (_, e) =>
         {
@@ -231,8 +230,15 @@ public partial class MainWindow : Window
         tab.Title = "Nueva pestaña";
         tab.Favicon = null;
         if (tab.Core is null) return;
-        tab.Core.NavigateToString(NewTabPage.Build(App.SpeedDial.GetAll(), ThemeManager.Current, ThemeManager.WallpaperDataUri(App.Settings.Wallpaper), App.Token));
+        var dials = App.SpeedDial.GetAll();
+        tab.Core.NavigateToString(NewTabPage.Build(dials, ThemeManager.Current, ThemeManager.WallpaperDataUri(App.Settings.Wallpaper), App.Token));
         if (tab == _current) RefreshChrome();
+        if (!_isPrivate) _ = LoadDialIconsAsync(dials.Select(d => d.Url).ToList());
+    }
+
+    private async Task LoadDialIconsAsync(List<string> urls)
+    {
+        if (await FaviconStore.FetchMissingAsync(urls)) RefreshNewTabPages();
     }
 
     private void CloseTab(TabModel tab)

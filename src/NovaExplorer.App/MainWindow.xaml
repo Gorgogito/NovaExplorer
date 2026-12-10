@@ -69,7 +69,12 @@
                             <DockPanel LastChildFill="True">
                                 <Button x:Name="closeBtn" DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Content="&#xE711;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10"
                                         Width="20" Height="20" Tag="{Binding}" Click="CloseTab_Click"/>
-                                <Image x:Name="fav" DockPanel.Dock="Left" Source="{Binding Favicon}" Width="16" Height="16" Margin="0,0,8,0"/>
+                                <Grid x:Name="fav" DockPanel.Dock="Left" Width="16" Height="16" Margin="0,0,8,0">
+                                    <!-- Sin icono del sitio se muestra un globo (así una pestaña fijada nunca queda en blanco). -->
+                                    <TextBlock x:Name="globe" Text="&#xE774;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" Visibility="Collapsed"
+                                               Foreground="{DynamicResource SubTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <Image Source="{Binding Favicon}" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                </Grid>
                                 <TextBlock x:Name="ttl" Text="{Binding Title}" Foreground="{DynamicResource TextBrush}" FontSize="12.5"
                                            TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                             </DockPanel>
@@ -80,6 +85,9 @@
                                 <Setter TargetName="closeBtn" Property="Visibility" Value="Collapsed"/>
                                 <Setter TargetName="ttl" Property="Visibility" Value="Collapsed"/>
                                 <Setter TargetName="fav" Property="Margin" Value="0"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Favicon}" Value="{x:Null}">
+                                <Setter TargetName="globe" Property="Visibility" Value="Visible"/>
                             </DataTrigger>
                             <DataTrigger Binding="{Binding IsSuspended}" Value="True">
                                 <Setter TargetName="ttl" Property="Opacity" Value="0.5"/>

@@ -37,6 +37,15 @@ function reqProps(input,init){
   return o;
 }
 function matchReq(ps,o){return ps.every(function(p){return p[1](o[p[0]]);});}
+// Una propiedad nueva en un prototipo (p. ej. Object.prototype.x) NO debe ser enumerable: aparecería en todos los
+// bucles for..in de la página y la rompería (Outlook: "a[e] is not a function"). Si ya existe, se respeta.
+function enumFor(o,p){
+  try{
+    var d=Object.getOwnPropertyDescriptor(o,p); if(d) return d.enumerable;
+    if(o===Object.prototype||(o.constructor&&o.constructor.prototype===o)) return false;
+  }catch(e){}
+  return true;
+}
 function walk(owner,pp,onLeaf){
   var p=pp[0], cur;
   try{cur=owner[p];}catch(e){return;}
@@ -47,7 +56,7 @@ function walk(owner,pp,onLeaf){
   var prev=null; try{prev=Object.getOwnPropertyDescriptor(owner,p);}catch(e){}
   var prevSet=prev&&typeof prev.set==='function'?prev.set:null;
   var val=cur;
-  try{Object.defineProperty(owner,p,{configurable:true,enumerable:true,
+  try{Object.defineProperty(owner,p,{configurable:true,enumerable:enumFor(owner,p),
     get:function(){return val;},
     set:function(v){
       val=v;
