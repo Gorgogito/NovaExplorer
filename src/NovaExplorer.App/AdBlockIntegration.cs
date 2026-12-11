@@ -20,6 +20,8 @@ public sealed class TabGuard
     public bool PageDomainEnabled;
     public readonly SemaphoreSlim RegLock = new(1, 1);
     public string? ResumeUri;
+    /// <summary>Ventana emergente con tamaño propio (inicios de sesión, pagos): su dirección no se reescribe, para no perder datos del flujo.</summary>
+    public bool KeepOriginal;
 }
 
 /// <summary>Conecta el motor de bloqueo con un WebView2: red, cosméticos, scriptlets, HTTPS y limpieza de URL.</summary>
@@ -187,7 +189,7 @@ public static class AdBlockIntegration
         var allowlisted = svc.IsAllowlisted(host);
 
         // 1) Quitar parámetros de rastreo de la URL (lista propia + reglas $removeparam de las listas).
-        if (!allowlisted && App.Settings.StripTracking && !e.IsRedirected)
+        if (!allowlisted && App.Settings.StripTracking && !e.IsRedirected && !g.KeepOriginal)
         {
             var cleaned = UrlCleaner.StripTracking(uri);
             if (svc.Enabled && svc.Check(cleaned, cleaned, "document").RewrittenUrl is { Length: > 0 } rewritten) cleaned = rewritten;
@@ -200,7 +202,7 @@ public static class AdBlockIntegration
         }
 
         // 2) Mejorar http:// a https:// (con retroceso si el sitio no responde por https).
-        if (App.Settings.HttpsUpgrade && !e.IsRedirected && UrlCleaner.TryUpgradeToHttps(uri, out var https) && !UpgradeFailedHosts.Contains(host))
+        if (App.Settings.HttpsUpgrade && !g.KeepOriginal && !e.IsRedirected && UrlCleaner.TryUpgradeToHttps(uri, out var https) && !UpgradeFailedHosts.Contains(host))
         {
             e.Cancel = true;
             g.UpgradeAttempt = (https, uri);

@@ -384,6 +384,7 @@ public partial class MainWindow
         foreach (var t in _tabs.ToList())
         {
             if (t == _current || t.Core is not { } core) continue;
+            if (IsConnected(t)) { t.LastActive = now; continue; }
             try
             {
                 if (core.IsDocumentPlayingAudio) { t.LastActive = now; continue; }
@@ -394,6 +395,11 @@ public partial class MainWindow
             catch (Exception ex) { Diag.Log("sweep: " + ex.Message); }
         }
     }
+
+    /// <summary>Hay una conexión viva con otra ventana (emergente ↔ quien la abrió): suspender o descartar la rompería.</summary>
+    private bool IsConnected(TabModel t) =>
+        (t.LinkedToOpener && (t.Opener is null || t.Opener.View is not null)) ||
+        _tabs.Any(c => c.Opener == t && c.LinkedToOpener && c.View is not null);
 
     /// <summary>Libera por completo el WebView2 de la pestaña; se recrea al seleccionarla.</summary>
     private void DiscardTab(TabModel t)

@@ -160,3 +160,10 @@ Condiciones: compilación **Debug**, un solo equipo (Windows 11, 4 GB de VRAM), 
 
 - **Outlook «Something went wrong» (`a[e] is not a function`):** la regla `outlook.live.com##+js(set, Object.prototype.showNativeAdFormat, 0)` creaba con nuestro `set-constant` una propiedad **enumerable** en `Object.prototype`, que aparecía en todos los `for..in` de la página. Ahora las propiedades nuevas en un prototipo no son enumerables (`enumFor` en `_common.js`); con prueba de regresión.
 - **Iconos en pestañas:** nunca salían porque `BitmapImage.Freeze()` falla con el flujo de WebView2; se copia a memoria antes. `FaviconStore` guarda un PNG por host (accesos directos y pestañas restauradas); para accesos directos no visitados pide `/favicon.ico` al propio sitio. Sin icono se muestra un globo.
+
+## Ventanas emergentes conectadas (2026-12-10)
+
+- Antes, `window.open` y `target=_blank` se convertían en una pestaña suelta: la página recibía `null`, no había `window.opener` ni `postMessage`, y fallaban inicios de sesión y pagos. Ahora la pestaña nueva se entrega al motor (`NewWindowRequested` con *deferral* y `NewWindow`), con el mismo entorno y perfil que quien la abre.
+- `window.close()`: el control WebView2 de WPF **cerraba el navegador entero**; se retira su manejador interno por reflexión (`WebViewClose`, revisar al actualizar el paquete WebView2) y solo se cierra la pestaña, volviendo a la que la abrió.
+- Mientras haya conexión viva (`window.opener`), ni la emergente ni su abridora se suspenden o descartan. En las emergentes con tamaño propio no se reescribe la dirección (limpieza de rastreo / HTTPS).
+- Apps laterales: las emergentes con tamaño propio quedan conectadas en el perfil de la app; los enlaces se abren como pestaña normal.

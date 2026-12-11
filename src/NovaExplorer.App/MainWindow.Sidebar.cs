@@ -154,7 +154,14 @@ public partial class MainWindow
         {
             await view.EnsureCoreWebView2Async();
             var core = view.CoreWebView2;
-            core.NewWindowRequested += (_, e) => { e.Handled = true; _ = AddTabAsync(e.Uri); };
+            // Un window.close() en una app lateral solo oculta su panel (nunca cierra el navegador).
+            WebViewClose.Detach(view);
+            // Las emergentes con tamaño propio (inicios de sesión) quedan conectadas y en el perfil de la app; los enlaces, pestaña normal.
+            core.NewWindowRequested += (_, e) =>
+            {
+                if (e.WindowFeatures.HasSize || e.WindowFeatures.HasPosition) _ = AddPopupAsync(core, null, e);
+                else { e.Handled = true; _ = AddTabAsync(e.Uri); }
+            };
             // El mismo bloqueador que las pestañas (red, cosméticos, scriptlets, limpieza de URL). Debe estar listo antes de navegar.
             await AdBlockIntegration.AttachAsync(guard);
             core.WebMessageReceived += (_, e) => OnSidebarMessage(guard, e.WebMessageAsJson);

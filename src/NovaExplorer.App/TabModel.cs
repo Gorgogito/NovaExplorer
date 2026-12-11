@@ -23,6 +23,10 @@ public sealed class TabModel : INotifyPropertyChanged
     public CoreWebView2? Core => View?.CoreWebView2;
     public bool IsDiscarded => View is null;
     public Task? Creation { get; set; }
+    /// <summary>Pestaña que abrió esta como ventana emergente (window.open o enlace), si la hubo.</summary>
+    public TabModel? Opener { get; set; }
+    /// <summary>La página conserva su conexión (window.opener) con la que la abrió: ninguna de las dos se suspende ni descarta.</summary>
+    public bool LinkedToOpener { get; set; }
     public bool IsNewTab { get; set; }
     public TabGuard Guard { get; set; } = new();
     public long WorkspaceId { get; set; }

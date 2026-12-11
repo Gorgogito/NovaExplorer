@@ -119,6 +119,17 @@ public partial class MainWindow : Window
     {
         var tab = new TabModel { IsNewTab = url is null, Url = url ?? "", WorkspaceId = workspaceId ?? _ws.Id };
         if (url is not null) { tab.Title = url; tab.Favicon = FaviconStore.TryGet(url); }
+        InsertTab(tab, groupId);
+        if (select) TabStrip.SelectedItem = tab;
+        await EnsureViewAsync(tab);
+        if (select && url is null) AddressBar.Focus();
+        MarkSessionDirty();
+        return tab;
+    }
+
+    /// <summary>Coloca la pestaña junto a la actual (o al final) y en su grupo.</summary>
+    private void InsertTab(TabModel tab, long? groupId)
+    {
         var at = _tabs.Count;
         if (_current is { } c && c.WorkspaceId == tab.WorkspaceId && !c.Pinned && _tabs.IndexOf(c) >= 0)
         {
@@ -128,11 +139,57 @@ public partial class MainWindow : Window
         _tabs.Insert(at, tab);
         if (groupId is { } gid && _groups.Any(g => g.Id == gid)) SetGroup(tab, gid);
         _tabView.Refresh();
-        if (select) TabStrip.SelectedItem = tab;
-        await EnsureViewAsync(tab);
-        if (select && url is null) AddressBar.Focus();
-        MarkSessionDirty();
-        return tab;
+    }
+
+    /// <summary>
+    /// Abre una ventana emergente como pestaña CONECTADA con la página que la pidió: window.open devuelve una ventana real,
+    /// window.opener y postMessage funcionan y window.close la cierra (lo necesitan inicios de sesión y pagos).
+    /// </summary>
+    private async Task AddPopupAsync(CoreWebView2 openerCore, TabModel? opener, CoreWebView2NewWindowRequestedEventArgs e)
+    {
+        e.Handled = true;
+        var deferral = e.GetDeferral();
+        var created = new TaskCompletionSource();
+        TabModel? tab = null;
+        try
+        {
+            var features = e.WindowFeatures;
+            var isDialog = features.HasSize || features.HasPosition;
+            tab = new TabModel { Url = e.Uri, Title = e.Uri, Favicon = FaviconStore.TryGet(e.Uri), WorkspaceId = opener?.WorkspaceId ?? _ws.Id, Opener = opener, LinkedToOpener = true, Creation = created.Task };
+            var view = new WebView2
+            {
+                Visibility = Visibility.Collapsed,
+                DefaultBackgroundColor = System.Drawing.ColorTranslator.FromHtml(ThemeManager.Current.Bg),
+            };
+            tab.View = view;
+            tab.Guard = new TabGuard { KeepOriginal = isDialog };
+            ContentHost.Children.Add(view);
+            var groupId = opener?.GroupId;
+            InsertTab(tab, groupId);
+            TabStrip.SelectedItem = tab;
+
+            // La ventana nueva tiene que usar el mismo entorno (y perfil) que quien la abre.
+            var env = openerCore.Environment;
+            var options = env.CreateCoreWebView2ControllerOptions();
+            options.IsInPrivateModeEnabled = _isPrivate;
+            await view.EnsureCoreWebView2Async(env, options);
+            if (!_tabs.Contains(tab)) { ContentHost.Children.Remove(view); view.Dispose(); return; }
+            await WireTabAsync(tab);
+            e.NewWindow = view.CoreWebView2;
+            MarkSessionDirty();
+        }
+        catch (Exception ex)
+        {
+            Diag.Log("popup: " + ex.Message);
+            // Si no se pudo conectar, al menos se abre la dirección.
+            if (tab is not null) CloseTab(tab);
+            _ = AddTabAsync(e.Uri, workspaceId: opener?.WorkspaceId);
+        }
+        finally
+        {
+            created.TrySetResult();
+            deferral.Complete();
+        }
     }
 
     private Task EnsureViewAsync(TabModel tab) => tab.Creation ??= CreateViewAsync(tab);
@@ -212,10 +269,15 @@ public partial class MainWindow : Window
             }
             catch (Exception ex) { Diag.Log("favicon error: " + ex); tab.Favicon = null; }
         };
-        core.NewWindowRequested += async (_, e) =>
+        core.NewWindowRequested += (_, e) => _ = AddPopupAsync(core, tab, e);
+        WebViewClose.Detach(tab.View);
+        // window.close() (los inicios de sesión se cierran solos al terminar). Se difiere: no se puede destruir la vista dentro de su evento.
+        core.WindowCloseRequested += (_, _) => Dispatcher.BeginInvoke(() => { if (_tabs.Contains(tab)) CloseTab(tab); });
+        core.NavigationCompleted += async (_, _) =>
         {
-            e.Handled = true;
-            await AddTabAsync(e.Uri, workspaceId: tab.WorkspaceId, groupId: tab.GroupId);
+            if (!tab.LinkedToOpener) return;
+            // Los enlaces target=_blank no suelen conservar window.opener: esos sí pueden suspenderse.
+            try { tab.LinkedToOpener = await core.ExecuteScriptAsync("!!window.opener") == "true"; } catch { }
         };
         core.WebMessageReceived += (_, e) => OnWebMessage(tab, e.WebMessageAsJson);
 
@@ -254,7 +316,11 @@ public partial class MainWindow : Window
         if (groupId is not null) PruneGroup(groupId.Value);
         _tabView.Refresh();
         if (_tabs.Count == 0) { Close(); return; }
-        if (wasCurrent)
+        if (wasCurrent && tab.Opener is { } back && _tabs.Contains(back) && back.WorkspaceId == tab.WorkspaceId)
+        {
+            TabStrip.SelectedItem = back;   // al cerrar una emergente se vuelve a la página que la abrió
+        }
+        else if (wasCurrent)
         {
             var left = _tabView.Cast<TabModel>().ToList();
             if (left.Count == 0) _ = AddTabAsync(null, workspaceId: _ws.Id);
