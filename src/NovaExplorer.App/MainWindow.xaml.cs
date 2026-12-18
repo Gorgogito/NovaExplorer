@@ -329,12 +329,31 @@ public partial class MainWindow : Window
         MarkSessionDirty();
     }
 
+    private void TabStrip_MouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (FindScroll(TabStrip) is not { } viewer) return;
+        viewer.ScrollToHorizontalOffset(viewer.HorizontalOffset - e.Delta);
+        e.Handled = true;
+    }
+
+    private static ScrollViewer? FindScroll(DependencyObject d)
+    {
+        for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(d); i++)
+        {
+            var c = System.Windows.Media.VisualTreeHelper.GetChild(d, i);
+            if (c is ScrollViewer sv) return sv;
+            if (FindScroll(c) is { } r) return r;
+        }
+        return null;
+    }
+
     private void TabStrip_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         // Si el filtro oculta la selección, ListBox la pone a null: se ignora.
         if (TabStrip.SelectedItem is not TabModel t) return;
         var previous = _current;
         _current = t;
+        Dispatcher.BeginInvoke(() => (TabStrip.ItemContainerGenerator.ContainerFromItem(t) as FrameworkElement)?.BringIntoView(), DispatcherPriority.Loaded);
         t.LastActive = DateTime.UtcNow;
         if (previous is not null) previous.LastActive = DateTime.UtcNow;
         _lastTabByWorkspace[t.WorkspaceId] = t;

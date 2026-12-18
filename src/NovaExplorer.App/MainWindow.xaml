@@ -1,6 +1,7 @@
 <Window x:Class="NovaExplorer.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:NovaExplorer.App"
         Title="NovaExplorer" Width="1280" Height="800" MinWidth="520" MinHeight="360"
         Background="{DynamicResource BgBrush}">
     <Grid>
@@ -59,9 +60,9 @@
             <ListBox x:Name="TabStrip" Background="Transparent" BorderThickness="0"
                      ItemContainerStyle="{StaticResource TabItemStyle}"
                      ScrollViewer.HorizontalScrollBarVisibility="Hidden" ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                     SelectionChanged="TabStrip_SelectionChanged" PreviewMouseDown="TabStrip_PreviewMouseDown" PreviewMouseRightButtonUp="TabStrip_PreviewMouseRightButtonUp">
+                     PreviewMouseWheel="TabStrip_MouseWheel" SelectionChanged="TabStrip_SelectionChanged" PreviewMouseDown="TabStrip_PreviewMouseDown" PreviewMouseRightButtonUp="TabStrip_PreviewMouseRightButtonUp">
                 <ListBox.ItemsPanel>
-                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                    <ItemsPanelTemplate><local:TabStripPanel/></ItemsPanelTemplate>
                 </ListBox.ItemsPanel>
                 <ListBox.ItemTemplate>
                     <DataTemplate>

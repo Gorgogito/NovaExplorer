@@ -55,13 +55,7 @@ El instalador es **por usuario**: no pide administrador y se instala en `%LOCALA
 
 ### Icono
 
-El icono se dibuja por código (`tools\icon`) y se guarda en `assets\NovaExplorer.ico`. Para regenerarlo:
-
-```powershell
-cd tools\icon
-dotnet build -c Release
-dotnet bin\Release\net10.0-windows\IconGen.dll ..\..\assets
-```
+El icono es `icono.png` (fondo transparente) recortado, centrado y convertido a `assets\NovaExplorer.ico` (16–256 px) y `assets\NovaExplorer-512.png`. La herramienta antigua `tools\icon` dibujaba el icono anterior por código y ya no se usa.
 
 ## Datos del usuario
 

@@ -83,8 +83,6 @@
 
             <Style x:Key="TabItemStyle" TargetType="ListBoxItem">
                 <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
-                <Setter Property="Margin" Value="0,0,2,0"/>
-                <Setter Property="Width" Value="210"/>
                 <Setter Property="Height" Value="34"/>
                 <Setter Property="Template">
                     <Setter.Value>
@@ -93,9 +91,6 @@
                                 <ContentPresenter VerticalAlignment="Center"/>
                             </Border>
                             <ControlTemplate.Triggers>
-                                <DataTrigger Binding="{Binding Pinned}" Value="True">
-                                    <Setter Property="Width" Value="40"/>
-                                </DataTrigger>
                                 <Trigger Property="IsMouseOver" Value="True">
                                     <Setter TargetName="bd" Property="Background" Value="{DynamicResource HoverBrush}"/>
                                 </Trigger>
