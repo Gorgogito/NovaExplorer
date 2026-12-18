@@ -58,6 +58,13 @@ public sealed class SettingsService(NovaDatabase db)
         set => Set("resource_saver", value ? "1" : "0");
     }
 
+    /// <summary>Sitios (host) que nunca se suspenden ni descartan, separados por comas.</summary>
+    public HashSet<string> KeepAwakeHosts
+    {
+        get => (Get("keep_awake_hosts") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        set => Set("keep_awake_hosts", string.Join(',', value));
+    }
+
     /// <summary>Id del tema elegido ("system" sigue al de Windows). Sin valor: se deduce del ajuste antiguo claro/oscuro.</summary>
     public string ThemeId
     {

@@ -141,6 +141,18 @@ public partial class MainWindow
         }
 
         menu.Items.Add(Item(tab.Pinned ? "Desfijar pestaña" : "Fijar pestaña", () => TogglePin(tab)));
+        if (HostOf(tab) is { } host)
+        {
+            var local = IsLocalHost(host);
+            var keep = new MenuItem { Header = local ? $"No suspender {host} (red local, siempre activo)" : $"No suspender {host}", IsCheckable = true, IsChecked = local || App.Settings.KeepAwakeHosts.Contains(host), IsEnabled = !local };
+            keep.Click += (_, _) =>
+            {
+                var set = App.Settings.KeepAwakeHosts;
+                if (keep.IsChecked) set.Add(host); else set.Remove(host);
+                App.Settings.KeepAwakeHosts = set;
+            };
+            menu.Items.Add(keep);
+        }
         if (!_isPrivate)
         {
             var addTo = new MenuItem { Header = "Añadir a un grupo" };
@@ -384,6 +396,12 @@ public partial class MainWindow
         foreach (var t in _tabs.ToList())
         {
             if (t == _current || t.Core is not { } core) continue;
+            if (KeepsAwake(t))
+            {
+                t.LastActive = now;
+                if (t.IsSuspended) { core.Resume(); t.IsSuspended = false; }
+                continue;
+            }
             if (IsConnected(t)) { t.LastActive = now; continue; }
             try
             {
@@ -395,6 +413,20 @@ public partial class MainWindow
             catch (Exception ex) { Diag.Log("sweep: " + ex.Message); }
         }
     }
+
+    private static string? HostOf(TabModel t) => Uri.TryCreate(t.Url, UriKind.Absolute, out var u) && u.Scheme is "http" or "https" ? u.Host : null;
+
+    /// <summary>Red local (localhost, 127.x, 10.x, 192.168.x, 172.16-31.x, *.local): suelen ser aplicaciones con estado (Stable Diffusion, paneles…).</summary>
+    private static bool IsLocalHost(string h)
+    {
+        if (h is "localhost" or "::1" or "[::1]" || h.EndsWith(".local", StringComparison.OrdinalIgnoreCase)) return true;
+        if (!System.Net.IPAddress.TryParse(h, out var ip) || ip.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork) return false;
+        var b = ip.GetAddressBytes();
+        return b[0] is 127 or 10 || (b[0] == 192 && b[1] == 168) || (b[0] == 172 && b[1] is >= 16 and <= 31);
+    }
+
+    /// <summary>La pestaña es de la red local o de un sitio marcado por el usuario como «no suspender».</summary>
+    private bool KeepsAwake(TabModel t) => HostOf(t) is { } h && (IsLocalHost(h) || App.Settings.KeepAwakeHosts.Contains(h));
 
     /// <summary>Hay una conexión viva con otra ventana (emergente ↔ quien la abrió): suspender o descartar la rompería.</summary>
     private bool IsConnected(TabModel t) =>
