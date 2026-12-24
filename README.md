@@ -53,9 +53,13 @@ El script compila la DLL, publica la app **autocontenida** (x64, no requiere ins
 
 El instalador es **por usuario**: no pide administrador y se instala en `%LOCALAPPDATA%\Programs\NovaExplorer`. Instalación silenciosa: `NovaExplorer-Setup-1.0.0.exe /VERYSILENT /CURRENTUSER`. Al desinstalar **no** se borran tus datos.
 
+### Navegador predeterminado
+
+El instalador registra NovaExplorer como navegador. Para elegirlo: Configuración de Windows > Aplicaciones > Aplicaciones predeterminadas > NovaExplorer > **Establecer como predeterminado** (Windows exige que lo haga el usuario). Los enlaces de otros programas se abren como pestaña en la ventana ya abierta.
+
 ### Icono
 
-El icono es `icono.png` (fondo transparente) recortado, centrado y convertido a `assets\NovaExplorer.ico` (16–256 px) y `assets\NovaExplorer-512.png`. La herramienta antigua `tools\icon` dibujaba el icono anterior por código y ya no se usa.
+El icono lo dibuja `tools\icon` como vector, en cada tamaño (16–256 px), a partir del diseño de `icono.png` pero en rojo y naranja para que se distinga con el tema oscuro. Para regenerar `assets\NovaExplorer.ico` y `assets\NovaExplorer-512.png`: `dotnet run --project tools\icon -- assets`.
 
 ## Datos del usuario
 

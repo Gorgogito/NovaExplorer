@@ -1,12 +1,13 @@
-// Genera el icono de NovaExplorer (assets/NovaExplorer.ico y PNG de vista previa) dibujándolo con GDI+.
-// Uso: dotnet run -- <carpeta de salida>
+// Genera el icono de NovaExplorer (assets/NovaExplorer.ico y NovaExplorer-512.png) dibujándolo como vector en cada tamaño.
+// Uso: dotnet run --project tools/icon -- assets [hoja-de-revisión.png]
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 
 var outDir = args.Length > 0 ? args[0] : "out";
 Directory.CreateDirectory(outDir);
-int[] sizes = [16, 24, 32, 48, 64, 128, 256];
+// Tamaños que pide Windows con escalas de 100 a 300 %: así nunca tiene que estirar ni reducir otro.
+int[] sizes = [16, 20, 24, 28, 32, 36, 40, 48, 56, 60, 64, 72, 80, 96, 128, 256];
 var frames = new List<(int Size, byte[] Png)>();
 foreach (var s in sizes)
 {
@@ -17,114 +18,44 @@ foreach (var s in sizes)
 }
 using (var big = Render(512)) big.Save(Path.Combine(outDir, "NovaExplorer-512.png"), ImageFormat.Png);
 WriteIco(Path.Combine(outDir, "NovaExplorer.ico"), frames);
-if (args.Length > 1)   // hoja de contacto (tamaños pequeños ampliados) para revisar el diseño
-{
-    using var sheet = new Bitmap(900, 220);
-    using var gs = Graphics.FromImage(sheet);
-    gs.Clear(Color.FromArgb(32, 32, 36));
-    int x = 10;
-    foreach (var s in new[] { 16, 24, 32, 48, 64, 128 })
-    {
-        using var b = Render(s);
-        var z = s <= 48 ? 4 : 1;
-        gs.InterpolationMode = z > 1 ? InterpolationMode.NearestNeighbor : InterpolationMode.HighQualityBicubic;
-        gs.PixelOffsetMode = PixelOffsetMode.Half;
-        gs.DrawImage(b, x, 10, s * z, s * z);
-        x += s * z + 12;
-    }
-    sheet.Save(args[1], ImageFormat.Png);
-}
+if (args.Length > 1) ContactSheet(args[1]);
 Console.WriteLine("icono generado en " + Path.GetFullPath(outDir));
 
 static Bitmap Render(int size)
 {
-    // Se dibuja a 4x y se reduce: bordes suaves en todos los tamaños.
-    const int K = 4;
-    var S = size * K;
-    using var hi = new Bitmap(S, S, PixelFormat.Format32bppPArgb);
+    // Se dibuja a 8x y se reduce: bordes suaves en todos los tamaños.
+    const int K = 8;
+    using var hi = new Bitmap(size * K, size * K, PixelFormat.Format32bppPArgb);
     using (var g = Graphics.FromImage(hi))
     {
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-        g.Clear(Color.Transparent);
-        float f = S;
-        var small = size <= 32;
+        // Coordenadas del diseño original (icono.png): el dibujo ocupa 98..829 x 78..849.
+        var scale = size * K / 785f;
+        g.TranslateTransform(size * K / 2f, size * K / 2f);
+        g.ScaleTransform(scale, scale);
+        g.TranslateTransform(-464, -464);
 
-        // Baldosa redondeada con degradado diagonal violeta → magenta → naranja
-        var r = f * 0.225f; var m = f * 0.03f;
-        using var tile = Rounded(new RectangleF(m, m, f - 2 * m, f - 2 * m), r);
-        using (var br = new LinearGradientBrush(new PointF(0, 0), new PointF(f, f), Color.FromArgb(255, 36, 14, 120), Color.FromArgb(255, 255, 94, 58)))
-        {
-            br.InterpolationColors = new ColorBlend
-            {
-                Positions = [0f, 0.45f, 0.78f, 1f],
-                Colors = [Color.FromArgb(255, 28, 12, 104), Color.FromArgb(255, 106, 38, 224), Color.FromArgb(255, 226, 52, 168), Color.FromArgb(255, 255, 122, 56)],
-            };
-            g.FillPath(br, tile);
-        }
-        // Brillo suave arriba-izquierda
-        g.SetClip(tile);
-        using (var gp = new GraphicsPath())
-        {
-            gp.AddEllipse(-f * 0.25f, -f * 0.35f, f * 1.1f, f * 0.95f);
-            using var pg = new PathGradientBrush(gp)
-            {
-                CenterColor = Color.FromArgb(70, 255, 255, 255),
-                SurroundColors = [Color.FromArgb(0, 255, 255, 255)],
-            };
-            g.FillPath(pg, gp);
-        }
-        g.ResetClip();
+        // En tamaños pequeños la estrella es más ancha y la órbita más gruesa, para que no se deshagan.
+        var small = size <= 24 ? 1f : size <= 48 ? 0.5f : 0f;
+        var v = 107 + 28 * small;
+        PointF top = new(464, 78), right = new(821, 464), bottom = new(464, 849), left = new(107, 464);
+        PointF tr = new(464 + v, 464 - v), br = new(464 + v, 464 + v), bl = new(464 - v, 464 + v), tl = new(464 - v, 464 - v);
+        var all = new RectangleF(90, 70, 750, 790);
+        using (var light = new LinearGradientBrush(all, Color.FromArgb(255, 140, 26), Color.FromArgb(255, 84, 20), 90f))
+            g.FillPolygon(light, [top, new(466, 78), new(466, 849), bottom, bl, left, tl]);
+        using (var dark = new LinearGradientBrush(all, Color.FromArgb(255, 74, 28), Color.FromArgb(214, 24, 36), 90f))
+            g.FillPolygon(dark, [top, tr, right, br, bottom]);
 
-        var c = new PointF(f / 2, f / 2);
-
-        // Anillo de brújula (se omite en tamaños pequeños, donde solo estorba)
-        if (!small)
-        {
-            using var pen = new Pen(Color.FromArgb(150, 255, 255, 255), f * 0.022f) { StartCap = LineCap.Round, EndCap = LineCap.Round };
-            var rr = f * 0.385f;
-            for (var i = 0; i < 4; i++)
-                g.DrawArc(pen, c.X - rr, c.Y - rr, 2 * rr, 2 * rr, i * 90 + 14, 62);
-            using var tick = new Pen(Color.FromArgb(190, 255, 255, 255), f * 0.018f) { StartCap = LineCap.Round, EndCap = LineCap.Round };
-            for (var i = 0; i < 4; i++)
-            {
-                var a = (i * 90 + 45) * Math.PI / 180;
-                g.DrawLine(tick, c.X + (float)Math.Cos(a) * f * 0.345f, c.Y + (float)Math.Sin(a) * f * 0.345f,
-                                 c.X + (float)Math.Cos(a) * f * 0.41f, c.Y + (float)Math.Sin(a) * f * 0.41f);
-            }
-        }
-
-        // Resplandor de la estrella
-        var longR = f * (small ? 0.43f : 0.355f);
-        using (var glow = new GraphicsPath())
-        {
-            glow.AddEllipse(c.X - longR * 1.05f, c.Y - longR * 1.05f, longR * 2.1f, longR * 2.1f);
-            using var pg = new PathGradientBrush(glow)
-            {
-                CenterColor = Color.FromArgb(small ? 150 : 175, 255, 236, 170),
-                SurroundColors = [Color.FromArgb(0, 255, 160, 90)],
-            };
-            g.FillPath(pg, glow);
-        }
-
-        // Estrella principal de cuatro puntas (la «nova») y destellos diagonales
-        using (var diag = Star(c, longR * 0.58f, longR * 0.15f, 45))
-        using (var db = new SolidBrush(Color.FromArgb(small ? 0 : 235, 255, 255, 255)))
-            g.FillPath(db, diag);
-        using (var star = Star(c, longR, longR * (small ? 0.2f : 0.15f), 0))
-        using (var sb = new PathGradientBrush(star)
-        {
-            CenterColor = Color.White,
-            SurroundColors = [Color.FromArgb(255, 255, 233, 150)],
-        })
-            g.FillPath(sb, star);
-
-        // Núcleo cian
-        var core = f * (small ? 0.065f : 0.05f);
-        using (var cb = new SolidBrush(Color.FromArgb(255, 40, 220, 255)))
-            g.FillEllipse(cb, c.X - core, c.Y - core, 2 * core, 2 * core);
-        using (var hl = new SolidBrush(Color.FromArgb(220, 255, 255, 255)))
-            g.FillEllipse(hl, c.X - core * 0.45f, c.Y - core * 0.5f, core * 0.7f, core * 0.7f);
+        // Órbita, separada de la estrella por un hueco transparente.
+        using var orbit = Orbit();
+        var extra = 26 * small;
+        g.CompositingMode = CompositingMode.SourceCopy;
+        using (var gap = new Pen(Color.Transparent, 2 * (16 + 4 * small) + extra)) g.DrawPath(gap, orbit);
+        g.CompositingMode = CompositingMode.SourceOver;
+        using var amber = new LinearGradientBrush(all, Color.FromArgb(255, 190, 40), Color.FromArgb(255, 150, 10), 45f);
+        g.FillPath(amber, orbit);
+        if (extra > 0) { using var pen = new Pen(amber, extra); g.DrawPath(pen, orbit); }
     }
     var res = new Bitmap(size, size, PixelFormat.Format32bppArgb);
     using var g2 = Graphics.FromImage(res);
@@ -135,35 +66,41 @@ static Bitmap Render(int size)
     return res;
 }
 
-static GraphicsPath Rounded(RectangleF rc, float r)
+static GraphicsPath Orbit()
 {
-    var p = new GraphicsPath(); var d = r * 2;
-    p.AddArc(rc.X, rc.Y, d, d, 180, 90); p.AddArc(rc.Right - d, rc.Y, d, d, 270, 90);
-    p.AddArc(rc.Right - d, rc.Bottom - d, d, d, 0, 90); p.AddArc(rc.X, rc.Bottom - d, d, d, 90, 90);
-    p.CloseFigure(); return p;
+    var p = new GraphicsPath();
+    p.AddBeziers(Points(340,302, 280,283, 225,270, 180,270, 130,270, 98,290, 98,322, 98,352, 125,395, 166,437, 205,477, 250,512, 305,547,
+        355,580, 410,612, 464,638, 488,650, 510,660, 534,669, 615,702, 690,720, 747,720, 800,720, 829,702, 829,668, 829,630, 795,585, 740,532));
+    p.AddBeziers(Points(724,538, 757,572, 777,602, 777,630, 777,658, 750,672, 707,672, 660,672, 605,658, 547,635, 520,625, 492,613, 464,600,
+        365,553, 272,485, 209,419, 182,389, 167,362, 167,341, 167,312, 192,297, 235,297, 265,297, 300,303, 336,314));
+    p.CloseFigure();
+    return p;
 }
 
-// Estrella de 4 puntas con lados cóncavos (curvas hacia el centro).
-static GraphicsPath Star(PointF c, float outer, float inner, float rotDeg)
+static PointF[] Points(params float[] xy) => xy.Chunk(2).Select(c => new PointF(c[0], c[1])).ToArray();
+
+// Hoja de revisión: tamaños reales y ampliados sobre fondo oscuro y claro.
+static void ContactSheet(string path)
 {
-    var pts = new List<PointF>();
-    for (var i = 0; i < 4; i++)
+    using var sheet = new Bitmap(1240, 640);
+    using var g = Graphics.FromImage(sheet);
+    for (var row = 0; row < 2; row++)
     {
-        var a = (rotDeg + i * 90 - 90) * Math.PI / 180;
-        var b = a + Math.PI / 4;
-        pts.Add(new PointF(c.X + (float)Math.Cos(a) * outer, c.Y + (float)Math.Sin(a) * outer));
-        pts.Add(new PointF(c.X + (float)Math.Cos(b) * inner, c.Y + (float)Math.Sin(b) * inner));
+        using var bg = new SolidBrush(row == 0 ? Color.FromArgb(32, 32, 32) : Color.FromArgb(243, 243, 243));
+        g.FillRectangle(bg, 0, row * 320, 1240, 320);
+        g.InterpolationMode = InterpolationMode.NearestNeighbor;
+        g.PixelOffsetMode = PixelOffsetMode.Half;
+        var x = 10; var x1 = 10;
+        foreach (var s in new[] { 16, 24, 32, 48 })
+        {
+            using var b = Render(s);
+            g.DrawImage(b, x, row * 320 + 10, s * 5, s * 5); x += s * 5 + 15;
+            g.DrawImage(b, x1, row * 320 + 262, s, s); x1 += s + 20;
+        }
+        using var big = Render(256);
+        g.DrawImage(big, 960, row * 320 + 30, 256, 256);
     }
-    var p = new GraphicsPath();
-    // Curvas de Bézier suaves: cada punta se une al valle siguiente pasando cerca del centro
-    for (var i = 0; i < pts.Count; i++)
-    {
-        var p0 = pts[i]; var p3 = pts[(i + 1) % pts.Count];
-        var p1 = new PointF(p0.X + (c.X - p0.X) * 0.34f, p0.Y + (c.Y - p0.Y) * 0.34f);
-        var p2 = new PointF(p3.X + (c.X - p3.X) * 0.34f, p3.Y + (c.Y - p3.Y) * 0.34f);
-        p.AddBezier(p0, p1, p2, p3);
-    }
-    p.CloseFigure(); return p;
+    sheet.Save(path, ImageFormat.Png);
 }
 
 static void WriteIco(string path, List<(int Size, byte[] Png)> frames)

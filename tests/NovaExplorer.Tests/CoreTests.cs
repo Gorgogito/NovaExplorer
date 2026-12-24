@@ -6,6 +6,25 @@ namespace NovaExplorer.Tests;
 
 public class UrlResolverTests
 {
+    [Fact]
+    public void FromCommandLine_ExistingFile_BecomesFileUri()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "nova prueba " + Guid.NewGuid().ToString("N") + ".html");
+        File.WriteAllText(path, "");
+        try
+        {
+            var uri = UrlResolver.FromCommandLine(path)!;
+            Assert.StartsWith("file:///", uri);
+            Assert.Equal(uri, UrlResolver.Resolve(uri, S));
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("https://example.com/?a=1&b=2")]
+    public void FromCommandLine_Other_Unchanged(string? arg) => Assert.Equal(arg, UrlResolver.FromCommandLine(arg));
+
     private const string S = "https://s.test/?q={0}";
 
     [Theory]

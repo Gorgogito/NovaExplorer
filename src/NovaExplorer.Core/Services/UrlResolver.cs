@@ -24,6 +24,10 @@ public static class UrlResolver
         return string.Format(searchTemplate, Uri.EscapeDataString(input));
     }
 
+    /// <summary>Argumento de línea de comandos: las rutas de archivos existentes pasan a file://; lo demás queda igual.</summary>
+    public static string? FromCommandLine(string? arg) =>
+        !string.IsNullOrWhiteSpace(arg) && File.Exists(arg) ? new Uri(Path.GetFullPath(arg)).AbsoluteUri : arg;
+
     private static bool LooksLikeHost(string s)
     {
         if (!Uri.TryCreate("https://" + s, UriKind.Absolute, out var uri)) return false;

@@ -75,6 +75,7 @@ public partial class MainWindow : Window
         });
         ThemeManager.Changed += onTheme;
         ThemeManager.StyleTitleBar(this);
+        TaskbarIcon.Attach(this);
         if (ReferenceEquals(_primary, this)) { SyncManager.DataChanged += onSyncChanged; SyncManager.StartAuto(); }
         Action onStatus = () => Dispatcher.BeginInvoke(UpdateShield);
         App.AdBlock.StatusChanged += onStatus;
@@ -109,6 +110,16 @@ public partial class MainWindow : Window
 #if DEBUG
         StartTestHook();
 #endif
+    }
+
+    public bool IsPrivate => _isPrivate;
+
+    /// <summary>Trae la ventana al frente y abre la dirección en una pestaña nueva (null = solo mostrarla).</summary>
+    public void OpenExternal(string? url)
+    {
+        if (WindowState == WindowState.Minimized) SystemCommands.RestoreWindow(this);
+        Activate();
+        if (url is not null) _ = AddTabAsync(url);
     }
 
     // ───────────────────────── Pestañas ─────────────────────────
