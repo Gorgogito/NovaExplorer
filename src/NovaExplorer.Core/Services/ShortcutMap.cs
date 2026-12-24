@@ -17,6 +17,7 @@ public sealed class ShortcutMap
         ["bookmark"] = ("Marcador", "ctrl+d"),
         ["bookmarks"] = ("Administrar marcadores", "ctrl+shift+b"),
         ["history"] = ("Historial", "ctrl+h"),
+        ["downloads"] = ("Descargas", "ctrl+j"),
         ["tabsearch"] = ("Buscar en pestañas", "ctrl+space"),
         ["sidebar"] = ("Mostrar/ocultar barra lateral", "ctrl+shift+s"),
         ["nextws"] = ("Workspace siguiente", "ctrl+shift+arrowdown"),

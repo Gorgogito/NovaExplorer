@@ -74,6 +74,7 @@ public partial class MainWindow
                     break;
                 }
                 case "move": MoveToWorkspace(Tab(int.Parse(p[1]))!, _workspaces.First(w => w.Name == p[2])); break;
+                case "dl": { var d = _downloads[int.Parse(p[2])]; if (p[1] == "pause") d.Pause(); else if (p[1] == "resume") d.Resume(); else d.Cancel(); break; }
                 case "sweep": await SweepTabsAsync(); break;
                 case "panel": TogglePanel(p[1] == "Aria" ? AriaApp : LoadApps().First(a => a.Name == p[1])); break;
                 case "savesession": SaveSessionNow(); break;
@@ -106,6 +107,8 @@ public partial class MainWindow
             }),
             groups = _groups.Select(g => new { g.Name, g.Count, g.Collapsed, ws = _workspaces.FirstOrDefault(w => w.Id == g.WorkspaceId)?.Name }),
             appBlocked = _appGuards.ToDictionary(k => k.Key, v => v.Value.BlockedCount),
+            downloads = _downloads.Select(d => new { d.FileName, d.Status, d.Percent, d.Live, d.Resumable, attached = d.View is not null }),
+            downloadsText = DownloadsText.Text, downloadsOpen = DownloadsPopup.IsOpen, parked = _parkedViews.Count,
             panel = PanelBorder.Visibility == Visibility.Visible ? _activeApp?.Name : null,
             stats = new { live = TabStats().Live, suspended = TabStats().Suspended, discarded = TabStats().Discarded },
         };

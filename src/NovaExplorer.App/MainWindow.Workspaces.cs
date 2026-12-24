@@ -402,7 +402,7 @@ public partial class MainWindow
                 if (t.IsSuspended) { core.Resume(); t.IsSuspended = false; }
                 continue;
             }
-            if (IsConnected(t)) { t.LastActive = now; continue; }
+            if (IsConnected(t) || HasLiveDownload(t.View)) { t.LastActive = now; continue; }
             try
             {
                 if (core.IsDocumentPlayingAudio) { t.LastActive = now; continue; }
@@ -437,9 +437,8 @@ public partial class MainWindow
     private void DiscardTab(TabModel t)
     {
         if (t.View is not { } v || t == _current) return;
-        ContentHost.Children.Remove(v);
-        v.Dispose();
         t.View = null;
+        ReleaseView(v);
         t.Creation = null;
         t.IsSuspended = false;
         t.IsLoading = false;

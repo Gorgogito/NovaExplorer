@@ -122,6 +122,47 @@
                         <TextBlock x:Name="ShieldCount" FontSize="12" Margin="5,0,0,0" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>
+                <Button x:Name="DownloadsBtn" AutomationProperties.AutomationId="DownloadsBtn" AutomationProperties.Name="Descargas" Style="{StaticResource ToolButton}" Width="Auto" MinWidth="32" Padding="8,0"
+                        ToolTip="Descargas" Click="Downloads_Click">
+                    <StackPanel Orientation="Horizontal" Margin="6,0">
+                        <TextBlock Text="&#xE896;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="DownloadsText" AutomationProperties.AutomationId="DownloadsText" FontSize="12" Margin="5,0,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <Popup x:Name="DownloadsPopup" PlacementTarget="{Binding ElementName=DownloadsBtn}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
+                    <Border Width="380" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrushNova}" BorderThickness="1" CornerRadius="8" Padding="12">
+                        <StackPanel>
+                            <TextBlock Text="Descargas" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,8"/>
+                            <TextBlock x:Name="DownloadsEmpty" Text="No hay descargas en esta sesión." Foreground="{DynamicResource SubTextBrush}" Margin="0,4"/>
+                            <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto">
+                                <ItemsControl x:Name="DownloadsList">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <DockPanel Margin="0,4">
+                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
+                                                    <Button AutomationProperties.AutomationId="DlPause" Style="{StaticResource ToolButton}" Width="28" Height="28" Content="&#xE769;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" ToolTip="Pausar" Click="DownloadPause_Click" Visibility="{Binding PauseVisibility}"/>
+                                                    <Button AutomationProperties.AutomationId="DlResume" Style="{StaticResource ToolButton}" Width="28" Height="28" Content="&#xE768;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" ToolTip="Reanudar" Click="DownloadResume_Click" Visibility="{Binding ResumeVisibility}"/>
+                                                    <Button AutomationProperties.AutomationId="DlCancel" Style="{StaticResource ToolButton}" Width="28" Height="28" Content="&#xE711;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" ToolTip="Cancelar" Click="DownloadCancel_Click" Visibility="{Binding CancelVisibility}"/>
+                                                    <Button AutomationProperties.AutomationId="DlOpen" Style="{StaticResource ToolButton}" Width="28" Height="28" Content="&#xE8E5;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" ToolTip="Abrir archivo" Click="DownloadOpen_Click" Visibility="{Binding OpenVisibility}"/>
+                                                    <Button AutomationProperties.AutomationId="DlFolder" Style="{StaticResource ToolButton}" Width="28" Height="28" Content="&#xE838;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" ToolTip="Mostrar en la carpeta" Click="DownloadFolder_Click" Visibility="{Binding OpenVisibility}"/>
+                                                    <Button AutomationProperties.AutomationId="DlRemove" Style="{StaticResource ToolButton}" Width="28" Height="28" Content="&#xE74D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" ToolTip="Quitar de la lista (no borra el archivo)" Click="DownloadRemove_Click" Visibility="{Binding RemoveVisibility}"/>
+                                                </StackPanel>
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding FileName, Mode=OneWay}" ToolTip="{Binding FilePath, Mode=OneWay}" FontSize="13" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextBrush}"/>
+                                                    <ProgressBar Height="4" Margin="0,5" BorderThickness="0" Value="{Binding Percent, Mode=OneWay}" IsIndeterminate="{Binding Indeterminate, Mode=OneWay}" Visibility="{Binding ProgressVisibility}"
+                                                                 Foreground="{DynamicResource AccentBrush}" Background="{DynamicResource BgBrush}"/>
+                                                    <TextBlock Text="{Binding Status, Mode=OneWay}" FontSize="11.5" TextWrapping="Wrap" Foreground="{DynamicResource SubTextBrush}"/>
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                            <Button x:Name="DownloadsWarnBtn" Style="{StaticResource PillButton}" Content="Avisos de seguridad…" Padding="10,4" Margin="0,8,0,0" HorizontalAlignment="Left"
+                                    ToolTip="Si una descarga queda retenida, aquí puedes conservarla o descartarla" Click="DownloadsWarn_Click"/>
+                        </StackPanel>
+                    </Border>
+                </Popup>
                 <Button x:Name="StarBtn" AutomationProperties.AutomationId="StarBtn" Style="{StaticResource ToolButton}" Content="&#xE734;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" ToolTip="Añadir marcador (Ctrl+D)" Click="Star_Click"/>
                 <Button x:Name="MenuBtn" AutomationProperties.AutomationId="MenuBtn" Style="{StaticResource ToolButton}" Content="&#xE712;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" ToolTip="Menú" Click="Menu_Click"/>
             </StackPanel>

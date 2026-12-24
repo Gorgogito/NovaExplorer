@@ -95,7 +95,7 @@ public partial class MainWindow
                     apps.RemoveAll(x => x.Name == a.Name);
                     SaveApps(apps);
                     if (_activeApp?.Name == a.Name) TogglePanel(null);
-                    if (_appViews.Remove(a.Name, out var v)) { PanelHost.Children.Remove(v); v.Dispose(); }
+                    if (_appViews.Remove(a.Name, out var v)) ReleaseView(v);
                     RebuildApps();
                 };
                 menu.Items.Add(rm);
@@ -156,6 +156,7 @@ public partial class MainWindow
             var core = view.CoreWebView2;
             // Un window.close() en una app lateral solo oculta su panel (nunca cierra el navegador).
             WebViewClose.Detach(view);
+            TrackDownloads(view);
             // Las emergentes con tamaño propio (inicios de sesión) quedan conectadas y en el perfil de la app; los enlaces, pestaña normal.
             core.NewWindowRequested += (_, e) =>
             {

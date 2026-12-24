@@ -31,6 +31,7 @@ public partial class MainWindow : Window
     private List<Workspace> _workspaces = [];
     private Workspace _ws = null!;
     private TabModel? _current;
+    private bool _closed;
 
     private string PrivateFolder => Path.Combine(Path.GetTempPath(), "NovaExplorer-private-" + Environment.ProcessId + "-" + GetHashCode());
 
@@ -44,6 +45,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         Title = isPrivate ? "NovaExplorer (Privado)" : "NovaExplorer";
 
+        InitDownloads();
         _workspaces = App.Workspaces.GetWorkspaces();
         _ws = _workspaces[0];
         _tabView = CollectionViewSource.GetDefaultView(_tabs);
@@ -68,6 +70,7 @@ public partial class MainWindow : Window
             // Estos elementos toman los colores al construirse: se rehacen con el tema nuevo.
             if (!_isPrivate) { RebuildRail(); RebuildApps(); }
             UpdateShield();
+            UpdateDownloadsButton();
             if (_current is not null) RefreshChrome();
         });
         ThemeManager.Changed += onTheme;
@@ -79,6 +82,7 @@ public partial class MainWindow : Window
         _sweepTimer.Tick += async (_, _) => await SweepTabsAsync();
         Closed += (_, _) =>
         {
+            _closed = true;
             App.AdBlock.StatusChanged -= onStatus;
             ThemeManager.Changed -= onTheme;
             _sweepTimer.Stop();
@@ -87,6 +91,7 @@ public partial class MainWindow : Window
             if (ReferenceEquals(_primary, this)) { SyncManager.DataChanged -= onSyncChanged; SyncManager.FinalSync(); _primary = null; }
             foreach (var t in _tabs.ToList()) t.View?.Dispose();
             DisposeSidebar();
+            DisposeParkedViews();
             if (_isPrivate)
                 _ = Task.Delay(1500).ContinueWith(_ => { try { Directory.Delete(PrivateFolder, true); } catch { } });
         };
@@ -270,6 +275,7 @@ public partial class MainWindow : Window
             catch (Exception ex) { Diag.Log("favicon error: " + ex); tab.Favicon = null; }
         };
         core.NewWindowRequested += (_, e) => _ = AddPopupAsync(core, tab, e);
+        TrackDownloads(tab.View);
         WebViewClose.Detach(tab.View);
         // window.close() (los inicios de sesión se cierran solos al terminar). Se difiere: no se puede destruir la vista dentro de su evento.
         core.WindowCloseRequested += (_, _) => Dispatcher.BeginInvoke(() => { if (_tabs.Contains(tab)) CloseTab(tab); });
@@ -311,11 +317,17 @@ public partial class MainWindow : Window
         var wasCurrent = _current == tab;
         var groupId = tab.GroupId;
         _tabs.Remove(tab);
-        if (tab.View is { } v) { ContentHost.Children.Remove(v); v.Dispose(); tab.View = null; }
+        if (tab.View is { } v) { tab.View = null; ReleaseView(v); }
         _lastTabByWorkspace.Remove(tab.WorkspaceId, out _);
         if (groupId is not null) PruneGroup(groupId.Value);
         _tabView.Refresh();
-        if (_tabs.Count == 0) { Close(); return; }
+        if (_tabs.Count == 0)
+        {
+            Close();
+            // El usuario puede cancelar el cierre para no perder una descarga: la ventana no se queda sin pestañas.
+            if (!_closed) _ = AddTabAsync(null);
+            return;
+        }
         if (wasCurrent && tab.Opener is { } back && _tabs.Contains(back) && back.WorkspaceId == tab.WorkspaceId)
         {
             TabStrip.SelectedItem = back;   // al cerrar una emergente se vuelve a la página que la abrió
@@ -480,6 +492,7 @@ public partial class MainWindow : Window
         menu.Items.Add(new Separator());
         menu.Items.Add(Item("Marcadores", () => OpenLibrary(LibraryMode.Bookmarks), "Ctrl+Shift+B"));
         menu.Items.Add(Item("Historial", () => OpenLibrary(LibraryMode.History), "Ctrl+H"));
+        menu.Items.Add(Item("Descargas", ToggleDownloads, ShortcutMap.Display(App.Shortcuts.Get("downloads"))));
         menu.Items.Add(Item("Añadir a Speed Dial", AddToSpeedDial));
         menu.Items.Add(new Separator());
         menu.Items.Add(Item("Temas y fondos…", () => Dialogs.Themes(this)));

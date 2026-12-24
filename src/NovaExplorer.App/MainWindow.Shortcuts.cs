@@ -81,6 +81,7 @@ public partial class MainWindow
             case "private": OpenPrivateWindow(); return true;
             case "bookmark": ToggleBookmark(); return true;
             case "history": OpenLibrary(LibraryMode.History); return true;
+            case "downloads": ToggleDownloads(); return true;
             case "bookmarks": OpenLibrary(LibraryMode.Bookmarks); return true;
             case "reopen": if (_closedTabs.Count > 0) _ = AddTabAsync(_closedTabs.Pop()); return true;
             case "reload": Reload_Click(this, new RoutedEventArgs()); return true;
