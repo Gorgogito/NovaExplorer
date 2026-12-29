@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    name: Motor de bloqueo (Rust)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            native/nova-adblock/target
+          key: rust-test-${{ hashFiles('native/nova-adblock/Cargo.lock', 'native/nova-adblock/src/**') }}
+          restore-keys: rust-test-
+      - run: cargo test --release --locked
+        working-directory: native/nova-adblock
+
+  dotnet:
+    name: Aplicación y pruebas (.NET y Node)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      # Solo las dependencias: así la DLL se compila siempre desde cero, como en un clon nuevo.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cargo/registry
+          key: cargo-${{ hashFiles('native/nova-adblock/Cargo.lock') }}
+      # Las pruebas de scriptlets se omiten si falta Node: aquí debe estar.
+      - run: node --version
+      - run: dotnet build NovaExplorer.slnx -c Release
+      - run: dotnet test NovaExplorer.slnx -c Release --no-build

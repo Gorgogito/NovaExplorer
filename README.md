@@ -2,6 +2,8 @@
 
 # NovaExplorer
 
+[![CI](https://github.com/Gorgogito/NovaExplorer/actions/workflows/ci.yml/badge.svg)](https://github.com/Gorgogito/NovaExplorer/actions/workflows/ci.yml)
+
 Navegador personal para **Windows** (C# .NET 10 + WPF + WebView2) con un **bloqueador de anuncios y rastreadores integrado**. Está pensado para ser ligero y no tener costes: la IA corre en local y la sincronización usa una carpeta que ya tengas, sin servidores de pago.
 
 ## Qué incluye

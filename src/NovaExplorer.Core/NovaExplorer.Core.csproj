@@ -20,7 +20,7 @@
     <Exec Command="cargo build --release --quiet" WorkingDirectory="$(NativeDir)" ContinueOnError="false" />
   </Target>
   <ItemGroup>
-    <None Include="$(NativeDll)" Link="nova_adblock.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" Condition="Exists('$(NativeDll)')" />
+    <None Include="$(NativeDll)" Link="nova_adblock.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="AdBlock\Scriptlets\*.js" />

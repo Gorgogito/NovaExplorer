@@ -19,10 +19,10 @@ public class NodeScriptletTests
         if (root is null) return;
         ProcessStartInfo psi = new("node", $"\"{Path.Combine(root, "tests", "scriptlets", "run.mjs")}\"")
         { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
-        Process? p;
-        try { p = Process.Start(psi); }
+        Process p;
+        try { p = Process.Start(psi)!; }
         catch (System.ComponentModel.Win32Exception) { return; }   // sin Node: no se puede ejecutar
-        using (p!)
+        using (p)
         {
             var output = p.StandardOutput.ReadToEnd() + p.StandardError.ReadToEnd();
             Assert.True(p.WaitForExit(60000), "Node no terminó");
