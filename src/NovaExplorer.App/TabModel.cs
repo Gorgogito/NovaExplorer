@@ -27,6 +27,8 @@ public sealed class TabModel : INotifyPropertyChanged
     public TabModel? Opener { get; set; }
     /// <summary>La página conserva su conexión (window.opener) con la que la abrió: ninguna de las dos se suspende ni descarta.</summary>
     public bool LinkedToOpener { get; set; }
+    /// <summary>Se cayó su proceso mientras estaba a la vista: muestra el aviso hasta que se recargue.</summary>
+    public bool Crashed { get; set; }
     public bool IsNewTab { get; set; }
     public TabGuard Guard { get; set; } = new();
     public long WorkspaceId { get; set; }

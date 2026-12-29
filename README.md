@@ -38,7 +38,7 @@ No hace falta hacerlo a mano: `NovaExplorer.Core.csproj` ejecuta `cargo build --
 ```powershell
 dotnet build                   # toda la solución (Debug)
 dotnet run --project src\NovaExplorer.App
-dotnet test                    # 125 pruebas de .NET + 66 de scriptlets en Node
+dotnet test                    # 146 pruebas de .NET + 66 de scriptlets en Node
 ```
 
 La primera vez, la app descarga las listas del bloqueador (unos segundos); después las actualiza sola cada día.
@@ -63,7 +63,7 @@ El icono lo dibuja `tools\icon` como vector, en cada tamaño (16–256 px), a pa
 
 ## Datos del usuario
 
-Todo queda en `%LOCALAPPDATA%\NovaExplorer`: la base `nova.db` (marcadores, historial, ajustes), `adblock\` (listas y motor serializado) y los perfiles de WebView2. Para empezar de cero, cierra la app y borra esa carpeta.
+Todo queda en `%LOCALAPPDATA%\NovaExplorer`: la base `nova.db` (marcadores, historial, ajustes), `adblock\` (listas y motor serializado) y los perfiles de WebView2. Los errores se anotan en `logs\errores.log` (sin direcciones web; menú ⋯ → «Abrir registro de errores»). Para empezar de cero, cierra la app y borra esa carpeta.
 
 ## Estructura
 

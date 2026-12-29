@@ -106,7 +106,7 @@ public partial class MainWindow
     {
         if ((sender as FrameworkElement)?.DataContext is not DownloadItem d) return;
         try { action(d); }
-        catch (Exception ex) { Diag.Log("download: " + ex.Message); }
+        catch (Exception ex) { Diag.Error("download", ex); }
     }
 
     private void DownloadPause_Click(object sender, RoutedEventArgs e) => WithDownload(sender, d => d.Pause());
@@ -132,6 +132,6 @@ public partial class MainWindow
     {
         DownloadsPopup.IsOpen = false;
         try { _current?.Core?.OpenDefaultDownloadDialog(); }
-        catch (Exception ex) { Diag.Log("download dialog: " + ex.Message); }
+        catch (Exception ex) { Diag.Error("download dialog", ex); }
     }
 }

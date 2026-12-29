@@ -77,7 +77,12 @@ public static class SyncManager
         try
         {
             var r = await Task.Run(() => App.Sync.Run(folder, pass));
-            if (r.Added + r.Removed + r.Changed > 0) DataChanged?.Invoke();
+            if (r.Added + r.Removed + r.Changed > 0)
+            {
+                App.Shortcuts.Reload();
+                App.AdBlock.LoadAllowlist();
+                DataChanged?.Invoke();
+            }
             await RefreshInboxAsync();
             return (r, null);
         }

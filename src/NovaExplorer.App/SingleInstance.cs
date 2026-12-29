@@ -80,7 +80,7 @@ internal static class SingleInstance
             }
             catch (Exception ex)
             {
-                Diag.Log("instancia única: " + ex.Message);
+                Diag.Error("instancia única", ex);
                 await Task.Delay(100).ConfigureAwait(false);
             }
         }

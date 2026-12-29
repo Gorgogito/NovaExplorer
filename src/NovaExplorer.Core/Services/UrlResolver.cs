@@ -19,7 +19,7 @@ public static class UrlResolver
         }
 
         if (!input.Contains(' ') && LooksLikeHost(input))
-            return "https://" + input;
+            return (IsLocalOrIp(input) ? "http://" : "https://") + input;
 
         return string.Format(searchTemplate, Uri.EscapeDataString(input));
     }
@@ -27,6 +27,12 @@ public static class UrlResolver
     /// <summary>Argumento de línea de comandos: las rutas de archivos existentes pasan a file://; lo demás queda igual.</summary>
     public static string? FromCommandLine(string? arg) =>
         !string.IsNullOrWhiteSpace(arg) && File.Exists(arg) ? new Uri(Path.GetFullPath(arg)).AbsoluteUri : arg;
+
+    /// <summary>Direcciones IP y nombres de la red local: no suelen tener certificado, así que sin esquema se abren por http.</summary>
+    private static bool IsLocalOrIp(string s) =>
+        Uri.TryCreate("http://" + s, UriKind.Absolute, out var u) &&
+        (u.HostNameType is UriHostNameType.IPv4 or UriHostNameType.IPv6 || u.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
+         || new[] { ".localhost", ".local", ".lan", ".internal" }.Any(x => u.Host.EndsWith(x, StringComparison.OrdinalIgnoreCase)));
 
     private static bool LooksLikeHost(string s)
     {

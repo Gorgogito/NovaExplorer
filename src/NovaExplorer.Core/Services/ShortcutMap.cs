@@ -38,6 +38,9 @@ public sealed class ShortcutMap
         _overrides = Load();
     }
 
+    /// <summary>Vuelve a leer los ajustes (los pudo cambiar la sincronización).</summary>
+    public void Reload() => _overrides = Load();
+
     private Dictionary<string, string> Load()
     {
         try { return JsonSerializer.Deserialize<Dictionary<string, string>>(_settings.Get("shortcuts") ?? "{}") ?? []; }

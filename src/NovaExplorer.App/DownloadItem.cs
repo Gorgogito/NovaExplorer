@@ -51,7 +51,7 @@ public sealed class DownloadItem : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    public void Pause() => _op.Pause();
+    public void Pause() { if (!_detached) _op.Pause(); }
     public void Resume() { if (!_detached) _op.Resume(); }
     public void Cancel() { if (!_detached) _op.Cancel(); }
 
@@ -62,6 +62,14 @@ public sealed class DownloadItem : INotifyPropertyChanged
         View = null;
         Resumable = false;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
+    }
+
+    /// <summary>El motor se cayó con la descarga a medias.</summary>
+    public void Fail()
+    {
+        if (Live) Status = "Interrumpida · el motor web se cerró";
+        Running = Paused = false;
+        Detach();
     }
 
     /// <summary>Recalcula la velocidad; devuelve false si es pronto para repintar.</summary>

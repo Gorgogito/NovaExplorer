@@ -14,6 +14,19 @@ public sealed class SyncState
     public SortedDictionary<string, string> Apps { get; set; } = [];
     public SortedDictionary<string, string> Settings { get; set; } = [];
 
+    /// <summary>Por tipo, clave → momento del último cambio (ms Unix). Una clave con marca y sin valor es un borrado. Null en archivos ≤ 1.2.5.</summary>
+    public SortedDictionary<string, SortedDictionary<string, long>>? Stamps { get; set; }
+
+    internal long MaxStamp => Stamps is null ? 0 : Stamps.Values.SelectMany(m => m.Values).DefaultIfEmpty().Max();
+
+    /// <summary>Claves con valor o con marca de borrado.</summary>
+    internal IEnumerable<string> KeysOf(string kind, SortedDictionary<string, string> map) =>
+        Stamps is not null && Stamps.TryGetValue(kind, out var m) ? map.Keys.Union(m.Keys) : map.Keys;
+
+    /// <summary>Marca de la clave: 1 si tiene valor pero no marca (formato antiguo) y -1 si no se sabe nada de ella.</summary>
+    internal long StampOf(string kind, string key, string? value) =>
+        Stamps is not null && Stamps.TryGetValue(kind, out var m) && m.TryGetValue(key, out var t) ? t : value is null ? -1 : 1;
+
     public IEnumerable<(string Kind, SortedDictionary<string, string> Map)> Kinds()
     {
         yield return ("bookmarks", Bookmarks); yield return ("speeddial", SpeedDial); yield return ("allow", Allow);
@@ -28,7 +41,8 @@ public sealed class SyncPasswordException(string message) : Exception(message);
 /// <summary>
 /// Sincronización por carpeta compartida (OneDrive, Dropbox, Syncthing…) sin servidor. Cada dispositivo escribe SOLO su archivo
 /// cifrado (<c>nova-&lt;id&gt;.nsync</c>) y lee los de los demás, de modo que nunca hay dos escritores sobre el mismo archivo.
-/// La mezcla es de tres vías (base = resultado de la última sincronización), así que las eliminaciones se propagan sin lápidas.
+/// Cada elemento lleva la marca de su último cambio (también los borrados) y gana el más reciente, de modo que el archivo de un
+/// equipo apagado hace días no deshace nada.
 /// No se sincronizan historial, sesión de pestañas ni cookies.
 /// </summary>
 public sealed class SyncService(NovaDatabase db, SettingsService settings)
@@ -50,29 +64,73 @@ public sealed class SyncService(NovaDatabase db, SettingsService settings)
 
     // ───────────── Mezcla (pura) ─────────────
 
-    /// <summary>Mezcla de tres vías por clave. Eliminar vs. modificar: gana la modificación. Ambos cambian: gana el remoto.</summary>
-    public static SortedDictionary<string, string> Merge(IReadOnlyDictionary<string, string> b, IReadOnlyDictionary<string, string> l, IReadOnlyDictionary<string, string> r)
+    /// <summary>
+    /// Une dos estados: por cada clave gana la marca más reciente (también si es un borrado). No depende del orden ni de cuántas
+    /// veces se lea el mismo archivo, así que uno antiguo nunca deshace un cambio. A igual marca decide el valor, igual en todos los equipos.
+    /// </summary>
+    public static SyncState Merge(SyncState a, SyncState b)
     {
-        var res = new SortedDictionary<string, string>(StringComparer.Ordinal);
-        foreach (var k in b.Keys.Concat(l.Keys).Concat(r.Keys).Distinct())
+        var o = new SyncState { Stamps = [] };
+        foreach (var (((kind, am), (_, bm)), (_, om)) in a.Kinds().Zip(b.Kinds()).Zip(o.Kinds()))
         {
-            b.TryGetValue(k, out var bv); l.TryGetValue(k, out var lv); r.TryGetValue(k, out var rv);
-            var chL = lv != bv; var chR = rv != bv;
-            string? v = !chL && !chR ? bv : chL && !chR ? lv : !chL ? rv : lv == rv ? lv : lv is null ? rv : rv is null ? lv : rv;
-            if (v is not null) res[k] = v;
+            var stamps = o.Stamps[kind] = [];
+            foreach (var k in a.KeysOf(kind, am).Union(b.KeysOf(kind, bm)))
+            {
+                am.TryGetValue(k, out var av); bm.TryGetValue(k, out var bv);
+                var at = a.StampOf(kind, k, av); var bt = b.StampOf(kind, k, bv);
+                var useA = at != bt ? at > bt : string.CompareOrdinal(av, bv) >= 0;   // null (borrado) es el menor
+                if ((useA ? av : bv) is { } v) om[k] = v;
+                stamps[k] = Math.Max(at, bt);
+            }
         }
-        return res;
+        return o;
     }
 
-    public static SyncState Merge(SyncState b, SyncState l, SyncState r)
+    /// <summary>
+    /// Pone marcas al estado local comparándolo con el de la última sincronización: lo que no cambió conserva la suya y lo que
+    /// cambió (o se borró) recibe una nueva. En la primera sincronización de un equipo (<paramref name="previous"/> null) manda
+    /// lo que ya haya en la carpeta y lo demás se conserva.
+    /// </summary>
+    public static SyncState Stamp(SyncState? previous, SyncState local, SyncState remote, long clock)
     {
-        var o = new SyncState();
-        o.Bookmarks = Merge(b.Bookmarks, l.Bookmarks, r.Bookmarks);
-        o.SpeedDial = Merge(b.SpeedDial, l.SpeedDial, r.SpeedDial);
-        o.Allow = Merge(b.Allow, l.Allow, r.Allow);
-        o.Apps = Merge(b.Apps, l.Apps, r.Apps);
-        o.Settings = Merge(b.Settings, l.Settings, r.Settings);
-        return o;
+        // Un reloj atrasado no debe hacer que un cambio nuevo parezca más viejo que lo ya visto.
+        var now = Math.Max(clock, Math.Max(previous?.MaxStamp ?? 0, remote.MaxStamp) + 1);
+        local.Stamps = [];
+        foreach (var ((kind, lm), (_, rm)) in local.Kinds().Zip(remote.Kinds()))
+        {
+            var stamps = local.Stamps[kind] = [];
+            if (previous is null)
+            {
+                foreach (var k in lm.Keys) stamps[k] = rm.ContainsKey(k) ? 0 : now;
+                continue;
+            }
+            var pm = previous.Kinds().First(x => x.Kind == kind).Map;
+            foreach (var k in previous.KeysOf(kind, pm).Union(lm.Keys))
+            {
+                pm.TryGetValue(k, out var pv); lm.TryGetValue(k, out var lv);
+                stamps[k] = pv == lv ? previous.StampOf(kind, k, pv) : now;
+            }
+        }
+        return local;
+    }
+
+    /// <summary>Numera las apps de forma consecutiva, como quedan al guardarlas: si no, la siguiente lectura parecería un cambio local.</summary>
+    private static void RenumberApps(SyncState s)
+    {
+        var i = 0;
+        foreach (var (name, u, g, _) in ParseApps(s))
+            s.Apps[name] = JsonSerializer.Serialize(new { u, g, i = i++ });
+    }
+
+    private static List<(string Name, string Url, string Glyph, int Index)> ParseApps(SyncState s)
+    {
+        var list = new List<(string Name, string Url, string Glyph, int Index)>();
+        foreach (var (name, json) in s.Apps)
+        {
+            using var d = JsonDocument.Parse(json);
+            list.Add((name, d.RootElement.GetProperty("u").GetString()!, d.RootElement.GetProperty("g").GetString()!, d.RootElement.GetProperty("i").GetInt32()));
+        }
+        return [.. list.OrderBy(a => a.Index)];
     }
 
     // ───────────── Lectura / aplicación local ─────────────
@@ -126,7 +184,7 @@ public sealed class SyncService(NovaDatabase db, SettingsService settings)
         foreach (var (url, json) in m.Bookmarks)
         {
             using var d = JsonDocument.Parse(json);
-            Exec("INSERT INTO bookmarks(title,url,created_utc) VALUES($t,$u,$c) ON CONFLICT(url) DO UPDATE SET title=$t",
+            Exec("INSERT INTO bookmarks(title,url,created_utc) VALUES($t,$u,$c) ON CONFLICT(url) DO UPDATE SET title=$t, created_utc=$c",
                 ("$t", d.RootElement.GetProperty("t").GetString()!), ("$u", url), ("$c", d.RootElement.GetProperty("c").GetString()!));
         }
         foreach (var k in local.SpeedDial.Keys.Where(k => !m.SpeedDial.ContainsKey(k))) Exec("DELETE FROM speed_dial WHERE url=$u", ("$u", k));
@@ -145,13 +203,7 @@ public sealed class SyncService(NovaDatabase db, SettingsService settings)
         }
         if (m.Apps.Count > 0 || local.Apps.Count > 0)
         {
-            var list = new List<(int i, string Name, string Url, string Glyph)>();
-            foreach (var (name, json) in m.Apps)
-            {
-                using var d = JsonDocument.Parse(json);
-                list.Add((d.RootElement.GetProperty("i").GetInt32(), name, d.RootElement.GetProperty("u").GetString()!, d.RootElement.GetProperty("g").GetString()!));
-            }
-            var apps = list.OrderBy(a => a.i).Select(a => new { Name = a.Name, Url = a.Url, Glyph = a.Glyph });
+            var apps = ParseApps(m).Select(a => new { a.Name, a.Url, a.Glyph });
             Exec("INSERT INTO settings(key,value) VALUES('sidebar_apps',$v) ON CONFLICT(key) DO UPDATE SET value=$v", ("$v", JsonSerializer.Serialize(apps)));
         }
         tx.Commit();
@@ -165,10 +217,11 @@ public sealed class SyncService(NovaDatabase db, SettingsService settings)
     private static byte[] Pack(SyncState s) => JsonSerializer.SerializeToUtf8Bytes(s, Opt);
     private static SyncState Unpack(byte[] b) => JsonSerializer.Deserialize<SyncState>(b, Opt) ?? new();
 
-    private SyncState LoadBase()
+    /// <summary>Estado de la última sincronización de este equipo, o null si es la primera.</summary>
+    private SyncState? LoadBase()
     {
-        try { return settings.Get("sync_base") is { Length: > 0 } j ? Unpack(Encoding.UTF8.GetBytes(j)) : new(); }
-        catch (JsonException) { return new(); }
+        try { return settings.Get("sync_base") is { Length: > 0 } j ? Unpack(Encoding.UTF8.GetBytes(j)) : null; }
+        catch (JsonException) { return null; }
     }
 
     public string OwnFile(string folder) => Path.Combine(folder, $"nova-{DeviceId}{FileExtension}");
@@ -179,18 +232,20 @@ public sealed class SyncService(NovaDatabase db, SettingsService settings)
         if (!Directory.Exists(folder)) throw new DirectoryNotFoundException("La carpeta de sincronización no existe o no está disponible.");
 
         var own = OwnFile(folder);
-        var local = ReadLocal();
-        var baseState = LoadBase();
-        SyncState cur = local;
+        var remote = new SyncState();
         int remotes = 0, bad = 0;
         foreach (var f in Directory.EnumerateFiles(folder, "nova-*" + FileExtension))
         {
             if (string.Equals(f, own, StringComparison.OrdinalIgnoreCase)) continue;
-            try { cur = Merge(baseState, cur, Unpack(SyncCrypto.Decrypt(File.ReadAllBytes(f), pass))); remotes++; }
+            try { remote = Merge(remote, Unpack(SyncCrypto.Decrypt(File.ReadAllBytes(f), pass))); remotes++; }
             catch (Exception ex) when (ex is CryptographicException or JsonException or IOException) { bad++; }
         }
         if (bad > 0 && remotes == 0) throw new SyncPasswordException("No se pudo descifrar ningún archivo: la contraseña es distinta a la de los otros dispositivos (o los archivos están dañados).");
 
+        // Lo local se lee después de descifrar (que es lento), para no pisar lo que el usuario cambie mientras tanto.
+        var local = Stamp(LoadBase(), ReadLocal(), remote, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        var cur = Merge(local, remote);
+        RenumberApps(cur);
         var (add, rem, chg) = ApplyLocal(cur, local);
         settings.Set("sync_base", Encoding.UTF8.GetString(Pack(cur)));
 

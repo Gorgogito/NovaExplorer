@@ -349,7 +349,7 @@ public partial class MainWindow
                 .Select(t => new SessionTab(t.WorkspaceId, t.GroupId, t.Url, t.Title, t.Pinned, t == _current))
                 .ToList());
         }
-        catch (Exception ex) { Diag.Log("session save: " + ex.Message); }
+        catch (Exception ex) { Diag.Error("session save", ex); }
     }
 
     /// <summary>Recrea las pestañas guardadas sin WebView2 (se crean al seleccionarlas: arranque rápido y poca RAM).</summary>
@@ -410,7 +410,7 @@ public partial class MainWindow
                 if (idle >= discardAfter) DiscardTab(t);
                 else if (idle >= suspendAfter && !t.IsSuspended && await core.TrySuspendAsync()) t.IsSuspended = true;
             }
-            catch (Exception ex) { Diag.Log("sweep: " + ex.Message); }
+            catch (Exception ex) { Diag.Error("sweep", ex); }
         }
     }
 

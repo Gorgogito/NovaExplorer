@@ -156,6 +156,7 @@ public partial class MainWindow
             var core = view.CoreWebView2;
             // Un window.close() en una app lateral solo oculta su panel (nunca cierra el navegador).
             WebViewClose.Detach(view);
+            core.ProcessFailed += (_, e) => OnAppProcessFailed(appRef, view, e);
             TrackDownloads(view);
             // Las emergentes con tamaño propio (inicios de sesión) quedan conectadas y en el perfil de la app; los enlaces, pestaña normal.
             core.NewWindowRequested += (_, e) =>
@@ -168,7 +169,7 @@ public partial class MainWindow
             core.WebMessageReceived += (_, e) => OnSidebarMessage(guard, e.WebMessageAsJson);
             core.Navigate(app.Url);
         }
-        catch (Exception ex) { Diag.Log("sidebar: " + ex.Message); }
+        catch (Exception ex) { Diag.Error("sidebar", ex); }
     }
 
     /// <summary>Mensajes de las apps laterales: solo se aceptan los de filtrado cosmético y con el token de sesión.</summary>
@@ -205,7 +206,7 @@ public partial class MainWindow
             var text = JsonSerializer.Deserialize<string>(json) ?? "";
             return string.IsNullOrWhiteSpace(text) ? null : (t.Title, text);
         }
-        catch (Exception ex) { Diag.Log("aria page: " + ex.Message); return null; }
+        catch (Exception ex) { Diag.Error("aria page", ex); return null; }
     }
 
     private async Task<string> GetSelectionAsync()

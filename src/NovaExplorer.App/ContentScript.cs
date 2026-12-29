@@ -12,6 +12,7 @@ public static class ContentScript
           var T=__TOKEN__;
           var wv=window.chrome&&window.chrome.webview;
           if(!wv||!wv.hostObjects||!wv.hostObjects.sync) return;
+          var post=wv.postMessage.bind(wv);   // copia previa a los scripts de la página: no pueden interceptar el token
           var href=location.href;
           if(!/^https?:/i.test(href)) return;
           var isTop=window.top===window, raw;
@@ -33,14 +34,14 @@ public static class ContentScript
           if(!isTop) return;
 
           wv.addEventListener('message',function(ev){
-            var m=ev.data; if(m&&m.t===T&&m.type==='nova-hide') css(m.selectors);
+            var m=ev.data; if(m&&m.type==='nova-hide') css(m.selectors);
           });
           if(!d.generic) return;
 
           var seenC=new Set(),seenI=new Set(),qc=[],qi=[],timer=0;
           function flush(){
             timer=0; if(!qc.length&&!qi.length) return;
-            wv.postMessage({type:'cosmetic',t:T,classes:qc.splice(0),ids:qi.splice(0)});
+            post({type:'cosmetic',t:T,classes:qc.splice(0),ids:qi.splice(0)});
           }
           function scan(n,deep){
             if(!n||n.nodeType!==1) return;

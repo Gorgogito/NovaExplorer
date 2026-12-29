@@ -61,6 +61,7 @@ public partial class MainWindow : Window
         Action onSyncChanged = () => Dispatcher.BeginInvoke(() =>
         {
             RebuildApps();
+            RefreshChrome();
             // Otro dispositivo pudo cambiar el tema o el acento.
             if (ThemeManager.CurrentId != App.Settings.ThemeId || (ThemeManager.CurrentAccent ?? "") != (App.Settings.Accent ?? "")) ThemeManager.Apply(App.Settings.ThemeId, App.Settings.Accent);
         });
@@ -196,7 +197,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            Diag.Log("popup: " + ex.Message);
+            Diag.Error("popup", ex);
             // Si no se pudo conectar, al menos se abre la dirección.
             if (tab is not null) CloseTab(tab);
             _ = AddTabAsync(e.Uri, workspaceId: opener?.WorkspaceId);
@@ -263,11 +264,11 @@ public partial class MainWindow : Window
             if (e.IsUserInitiated || e.Uri.StartsWith("http", StringComparison.OrdinalIgnoreCase)) tab.IsLoading = true;
             if (tab == _current) Progress.Visibility = Visibility.Visible;
         };
-        core.NavigationCompleted += (_, _) =>
+        core.NavigationCompleted += (_, e) =>
         {
             tab.IsLoading = false;
             if (tab == _current) { Progress.Visibility = Visibility.Hidden; RefreshChrome(); }
-            if (!_isPrivate && !tab.IsNewTab && core.Source.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+            if (e.IsSuccess && !_isPrivate && !tab.IsNewTab && core.Source.StartsWith("http", StringComparison.OrdinalIgnoreCase))
                 App.History.Add(core.DocumentTitle, core.Source);
         };
         core.FaviconChanged += async (_, _) =>
@@ -283,9 +284,12 @@ public partial class MainWindow : Window
                 tab.Favicon = bmp;
                 if (!_isPrivate) FaviconStore.Save(core.Source, bmp);
             }
-            catch (Exception ex) { Diag.Log("favicon error: " + ex); tab.Favicon = null; }
+            catch (Exception ex) { Diag.Error("favicon", ex); tab.Favicon = null; }
         };
         core.NewWindowRequested += (_, e) => _ = AddPopupAsync(core, tab, e);
+        var view = tab.View;
+        core.ProcessFailed += (_, e) => OnTabProcessFailed(tab, view, e);
+        core.ContainsFullScreenElementChanged += (_, _) => { if (tab == _current) UpdateFullScreen(); };
         TrackDownloads(tab.View);
         WebViewClose.Detach(tab.View);
         // window.close() (los inicios de sesión se cierran solos al terminar). Se difiere: no se puede destruir la vista dentro de su evento.
@@ -379,11 +383,15 @@ public partial class MainWindow : Window
         Dispatcher.BeginInvoke(() => (TabStrip.ItemContainerGenerator.ContainerFromItem(t) as FrameworkElement)?.BringIntoView(), DispatcherPriority.Loaded);
         t.LastActive = DateTime.UtcNow;
         if (previous is not null) previous.LastActive = DateTime.UtcNow;
+        if (previous != t) LeaveFullScreen(previous);
+        t.Crashed = false;   // volver a una pestaña caída la recarga
+        CrashPanel.Visibility = Visibility.Collapsed;
         _lastTabByWorkspace[t.WorkspaceId] = t;
         if (t.IsSuspended) { t.Core?.Resume(); t.IsSuspended = false; }
         foreach (var o in _tabs)
             if (o.View is { } v) v.Visibility = o == t ? Visibility.Visible : Visibility.Collapsed;
         if (t.View is null) _ = EnsureViewAsync(t);
+        UpdateFullScreen();
         AddressBar.Text = t.IsNewTab ? "" : t.Url;
         RefreshChrome();
         Title = $"{t.Title} - NovaExplorer{(_isPrivate ? " (Privado)" : "")}";
@@ -448,6 +456,7 @@ public partial class MainWindow : Window
 
     private void Reload_Click(object sender, RoutedEventArgs e)
     {
+        if (_current is { Crashed: true } crashed) { Recover(crashed); return; }
         if (_current?.Core is not { } core) return;
         if (_current.IsLoading) core.Stop();
         else if (_current.IsNewTab) ShowNewTab(_current);
@@ -465,6 +474,13 @@ public partial class MainWindow : Window
     private void Navigate(string? input)
     {
         var url = UrlResolver.Resolve(input, App.Settings.SearchTemplate);
+        if (url is not null && _current is { Crashed: true } crashed)
+        {
+            crashed.IsNewTab = false;
+            crashed.Url = url;
+            Recover(crashed);
+            return;
+        }
         if (url is null || _current?.Core is not { } core) return;
         _current.IsNewTab = false;
         core.Navigate(url);
@@ -538,6 +554,9 @@ public partial class MainWindow : Window
         }
         menu.Items.Add(Item("Atajos de teclado…", () => Dialogs.Shortcuts(this)));
         menu.Items.Add(Item("Herramientas de desarrollo", () => _current?.Core?.OpenDevToolsWindow(), "F12"));
+        var log = Item("Abrir registro de errores", () => System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{Diag.Errors.FilePath}\""));
+        log.IsEnabled = File.Exists(Diag.Errors.FilePath);
+        menu.Items.Add(log);
         menu.IsOpen = true;
     }
 

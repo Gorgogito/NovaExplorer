@@ -25,6 +25,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        LogUnhandledErrors();
         var arg = UrlResolver.FromCommandLine(e.Args.FirstOrDefault());
         switch (SingleInstance.Start(arg))
         {
@@ -55,6 +56,24 @@ public partial class App : Application
         new MainWindow(isPrivate: false, start).Show();
         // Prioridad Background: la ventana ya restauró la sesión cuando se atiende el primer enlace.
         _ = Task.Run(() => SingleInstance.ListenAsync(a => Dispatcher.InvokeAsync(() => OpenExternal(a), DispatcherPriority.Background).Task));
+    }
+
+    /// <summary>Deja constancia de los errores no previstos. Con la ventana ya abierta, uno en la interfaz no cierra el navegador.</summary>
+    private void LogUnhandledErrors()
+    {
+        var warned = false;
+        DispatcherUnhandledException += (_, e) =>
+        {
+            Diag.Error("no controlado (interfaz)", e.Exception);
+            if (!Windows.OfType<MainWindow>().Any(w => w.IsLoaded)) return;   // no llegó a arrancar: que termine
+            e.Handled = true;
+            if (warned) return;
+            warned = true;
+            MessageBox.Show("Algo ha fallado, pero puedes seguir navegando. Si notas algo raro, reinicia NovaExplorer.\n\nDetalles: menú ⋯ → «Abrir registro de errores».",
+                "NovaExplorer", MessageBoxButton.OK, MessageBoxImage.Warning);
+        };
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => Diag.Error("no controlado", e.ExceptionObject as Exception);
+        TaskScheduler.UnobservedTaskException += (_, e) => { Diag.Error("tarea", e.Exception); e.SetObserved(); };
     }
 
     /// <summary>Enlace llegado de otro programa: nunca se abre en una ventana privada.</summary>

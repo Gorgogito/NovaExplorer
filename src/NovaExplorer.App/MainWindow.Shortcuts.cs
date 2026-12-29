@@ -10,19 +10,23 @@ public partial class MainWindow
 {
     private const string KeyForwardTemplate = """
         (function(){
-          var snap=__SNAP__;
+          var wv=window.chrome&&window.chrome.webview;
+          if(!wv) return;
+          // Copia tomada antes que los scripts de la página: si esta sustituye postMessage no puede leer el token.
+          var snap=__SNAP__, post=wv.postMessage.bind(wv);
           function has(c){
-            try{ return !!window.chrome.webview.hostObjects.sync.nova.IsShortcut(c); }
+            try{ return !!wv.hostObjects.sync.nova.IsShortcut(c); }
             catch(x){ return snap.indexOf(c)>=0; }
           }
           window.addEventListener('keydown',function(e){
+            if(!e.isTrusted) return;   // pulsación simulada por la página
             if(!(e.ctrlKey||e.altKey||/^F\d+$/.test(e.key))) return;
             var k=e.key===' '?'space':e.key.toLowerCase();
             if(k==='control'||k==='alt'||k==='shift'||k==='meta') return;
             var c=(e.ctrlKey?'ctrl+':'')+(e.altKey?'alt+':'')+(e.shiftKey?'shift+':'')+k;
             if(!has(c)) return;
             e.preventDefault(); e.stopPropagation();
-            window.chrome.webview.postMessage({type:'key',t:'__T__',combo:c});
+            post({type:'key',t:'__T__',combo:c});
           },true);
         })();
         """;
@@ -40,6 +44,7 @@ public partial class MainWindow
         // Mientras se captura una combinación en el editor de atajos no se interpreta nada.
         if (Keyboard.FocusedElement is FrameworkElement { Tag: "capture" }) return;
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (key == Key.Escape && _windowed is not null) { LeaveFullScreen(_current); e.Handled = true; return; }
         var combo = ComboFor(key, Keyboard.Modifiers);
         if (combo is not null && HandleShortcut(combo)) e.Handled = true;
     }

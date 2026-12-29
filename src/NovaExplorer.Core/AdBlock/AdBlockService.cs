@@ -73,7 +73,8 @@ public sealed class AdBlockService : IDisposable
 
     // ───────────── Sitios permitidos ─────────────
 
-    private void LoadAllowlist()
+    /// <summary>Lee la lista de la base de datos: al arrancar, al cambiarla y cuando la modifica la sincronización.</summary>
+    public void LoadAllowlist()
     {
         using var c = _db.Open();
         using var cmd = c.CreateCommand();

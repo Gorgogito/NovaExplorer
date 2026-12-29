@@ -44,7 +44,7 @@ public sealed class CosmeticBridge(TabModel tab, CoreWebView2 core)
         }
         catch (Exception ex)
         {
-            Diag.Log("frame error: " + ex.Message);
+            Diag.Error("frame", ex);
             return "";
         }
     }

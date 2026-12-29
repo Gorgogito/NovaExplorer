@@ -140,7 +140,7 @@ public static class AdBlockIntegration
                 Diag.Log($"scriptlets registrados por DevTools id={g.CdpScriptId} ({source.Length} bytes) en {sw.ElapsedMilliseconds} ms");
             }
         }
-        catch (Exception ex) { Diag.Log("scriptlet register: " + ex.Message); }
+        catch (Exception ex) { Diag.Error("scriptlet register", ex); }
         finally { g.RegLock.Release(); }
     }
 
@@ -255,7 +255,8 @@ public static class AdBlockIntegration
         var selectors = svc.Engine.GenericSelectors(classes, ids, tab.Guard.Exceptions);
         Diag.Log($"cosmetic msg classes={classes.Count} ids={ids.Count} -> selectores={selectors.Length}");
         if (selectors.Length == 0) return;
-        var msg = JsonSerializer.Serialize(new { type = "nova-hide", t = App.Token, selectors });
+        // Sin el token: la página también puede escuchar este mensaje.
+        var msg = JsonSerializer.Serialize(new { type = "nova-hide", selectors });
         tab.Core?.PostWebMessageAsJson(msg);
     }
 

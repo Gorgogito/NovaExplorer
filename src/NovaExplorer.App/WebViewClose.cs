@@ -18,7 +18,7 @@ internal static class WebViewClose
     /// <summary>Llamar una vez inicializado el control. Si una versión futura cambiara los nombres, devuelve false.</summary>
     public static bool Detach(WebView2 view)
     {
-        if (Handler is null || Inner?.GetValue(view) is not { } target) { Diag.Log("window.close: no se encontró el manejador del control WebView2"); return false; }
+        if (Handler is null || Inner?.GetValue(view) is not { } target) { Diag.Error("window.close: no se encontró el manejador del control WebView2"); return false; }
         var d = (EventHandler<object>)Handler.CreateDelegate(typeof(EventHandler<object>), target);
         view.CoreWebView2.WindowCloseRequested -= d;
         return true;

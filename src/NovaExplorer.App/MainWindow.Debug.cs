@@ -88,6 +88,9 @@ public partial class MainWindow
                 case "theme": App.Settings.ThemeId = p[1]; ThemeManager.Apply(p[1], App.Settings.Accent); break;
                 case "wsedit": EditWorkspace(_workspaces.First(w => w.Name == p[1])); break;
                 case "js": result = await _current!.Core!.ExecuteScriptAsync(line[3..]); break;
+                case "cdp": result = await _current!.Core!.CallDevToolsProtocolMethodAsync(p[1], p.Length > 2 ? p[2] : "{}"); break;
+                case "go": Navigate(line[3..]); break;
+                case "reload": Reload_Click(this, new RoutedEventArgs()); break;
                 case "rename-ws": App.Workspaces.RenameWorkspace(_ws.Id, p[1]); break;
             }
         }
@@ -109,6 +112,8 @@ public partial class MainWindow
             appBlocked = _appGuards.ToDictionary(k => k.Key, v => v.Value.BlockedCount),
             downloads = _downloads.Select(d => new { d.FileName, d.Status, d.Percent, d.Live, d.Resumable, attached = d.View is not null }),
             downloadsText = DownloadsText.Text, downloadsOpen = DownloadsPopup.IsOpen, parked = _parkedViews.Count,
+            fullScreen = _windowed is not null, bounds = new { ActualWidth, ActualHeight }, windowState = WindowState.ToString(), tabBar = TabBar.IsVisible, crashed = _current?.Crashed,
+            history = App.History.Search().Select(h => h.Url),
             panel = PanelBorder.Visibility == Visibility.Visible ? _activeApp?.Name : null,
             stats = new { live = TabStats().Live, suspended = TabStats().Suspended, discarded = TabStats().Discarded },
         };

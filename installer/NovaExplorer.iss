@@ -4,7 +4,7 @@
 
 #define AppName "NovaExplorer"
 #ifndef AppVersion
-  #define AppVersion "1.2.5"
+  #define AppVersion "1.2.6"
 #endif
 #define AppExe "NovaExplorer.App.exe"
 

@@ -11,7 +11,7 @@ Navegador personal para Windows. Prioridades: rendimiento, bajo consumo y bloque
 | Bloqueador | Rust: `adblock` (motor de Brave) como DLL nativa vía P/Invoke | Mejor motor open source de filtrado en red + cosméticos |
 | Datos locales | SQLite | Marcadores, historial, workspaces, ajustes |
 | IA (Aria) | Ollama local (modelos gratuitos) | Resumen, chat y traducción sin costo ni envío de datos |
-| Sync / Flow | Backend propio (ASP.NET Core minimal API + PostgreSQL), cifrado E2E | Fase 4 |
+| Sync / Flow | Carpeta compartida (OneDrive, Dropbox, Syncthing…), cifrado AES-256-GCM | Sin servidor ni coste |
 
 ## Estructura
 
@@ -64,7 +64,7 @@ Limitación conocida: `WebResourceRequested` no ve todas las peticiones de worke
 - **Sesión:** las pestañas, grupos y workspace activo se guardan (con retardo de 3 s) y se restauran al abrir. Al restaurar solo la pestaña activa crea un WebView2; el resto se crea al seleccionarla (arranque rápido y poca RAM). Solo la primera ventana normal guarda la sesión; las privadas nunca.
 - **Búsqueda de pestañas** (Ctrl+Espacio): todas las pestañas de todos los workspaces; título pesa más que URL; cambia de workspace al elegir.
 - **Ahorro de recursos:** pestañas inactivas 5 min → `TrySuspendAsync`; 30 min → se descarta el WebView2 (se recrea al seleccionarla). Con batería (`SystemParameters.PowerLineStatus`) los plazos bajan a 1 y 15 min. No se tocan las pestañas que reproducen audio. Ajuste en el menú. El "ahorro de datos" de Opera (proxy de compresión) no se implementa.
-- **Barra lateral con apps web** (WhatsApp, Telegram, Spotify + páginas añadidas por el usuario): un WebView2 por app en un perfil aislado (`WebView2-sidebar`), creado al abrirla por primera vez. No pasan por el bloqueador (pendiente).
+- **Barra lateral con apps web** (WhatsApp, Telegram, Spotify + páginas añadidas por el usuario): un WebView2 por app en un perfil aislado (`WebView2-sidebar`), creado al abrirla por primera vez. Pasan por el mismo bloqueador que las pestañas.
 - **Atajos configurables** (menú → Atajos de teclado…): 19 acciones, avisa de conflictos, se guardan en JSON en ajustes. Los atajos dentro de la página llegan por JS; `IsShortcut` (objeto puente) decide en el host si la combinación está ligada, con copia de respaldo para iframes.
 - **Tema:** color de acento a elegir (8 colores) además del oscuro/claro.
 - **Pruebas:** `NOVA_NOSESSION=1` desactiva la sesión; en Debug, `NOVA_TEST_CMDS=<archivo>` permite dar órdenes a la app sin teclado simulado (`MainWindow.Debug.cs`); `NOVA_SUSPEND_SECS` / `NOVA_DISCARD_SECS` acortan los plazos.
@@ -109,9 +109,9 @@ Limitación conocida: `WebResourceRequested` no ve todas las peticiones de worke
 - **Sin servidor ni coste:** el usuario elige una carpeta que ya sincronice su nube (OneDrive, Dropbox, Syncthing…). Menú ⋯ → «Sincronización…».
 - **Qué se sincroniza:** marcadores, accesos rápidos, apps de la barra lateral, sitios permitidos del bloqueador y ajustes (tema, buscador, HTTPS, rastreo, ahorro de recursos, acento, modelo de Aria, atajos). **No** historial, pestañas abiertas, cookies ni la URL de Ollama (es de cada equipo).
 - **Cifrado:** PBKDF2-SHA256 (300 000 iteraciones, sal propia por archivo) + AES-256-GCM (detecta contraseña errónea y manipulación). La contraseña se guarda con DPAPI (solo ese usuario de Windows).
-- **Diseño:** cada dispositivo escribe solo su archivo `nova-<id>.nsync` y lee los demás; nunca hay dos escritores sobre el mismo archivo (evita copias en conflicto de la nube). Mezcla de tres vías con la base de la última sincronización: las eliminaciones se propagan sin lápidas; eliminar vs. modificar gana la modificación; si ambos cambian el mismo valor gana el remoto. El archivo solo se reescribe si cambió.
+- **Diseño:** cada dispositivo escribe solo su archivo `nova-<id>.nsync` y lee los demás; nunca hay dos escritores sobre el mismo archivo (evita copias en conflicto de la nube). Cada elemento lleva la marca de su último cambio, también los borrados, y gana el más reciente (ver «Fiabilidad 1.2.6»). El archivo solo se reescribe si cambió.
 - **Cuándo:** 15 s tras abrir, cada 10 min y al cerrar (la ventana principal). Con la contraseña errónea se avisa y no se toca nada local.
-- **Código:** `Core/Services/SyncCrypto.cs`, `SyncService.cs`; `App/SyncManager.cs`, `Dialogs.Sync`. Pruebas: `SyncTests.cs` (11).
+- **Código:** `Core/Services/SyncCrypto.cs`, `SyncService.cs`; `App/SyncManager.cs`, `Dialogs.Sync`. Pruebas: `SyncTests.cs`.
 - **Límites:** una contraseña mal escrita en el primer dispositivo no se detecta hasta que otro la contradiga; no se sincronizan pestañas ni historial; no probado con una nube real (solo carpetas locales).
 
 ## Estado de Flow y de la IA en la nube
@@ -167,3 +167,15 @@ Condiciones: compilación **Debug**, un solo equipo (Windows 11, 4 GB de VRAM), 
 - `window.close()`: el control WebView2 de WPF **cerraba el navegador entero**; se retira su manejador interno por reflexión (`WebViewClose`, revisar al actualizar el paquete WebView2) y solo se cierra la pestaña, volviendo a la que la abrió.
 - Mientras haya conexión viva (`window.opener`), ni la emergente ni su abridora se suspenden o descartan. En las emergentes con tamaño propio no se reescribe la dirección (limpieza de rastreo / HTTPS).
 - Apps laterales: las emergentes con tamaño propio quedan conectadas en el perfil de la app; los enlaces se abren como pestaña normal.
+
+## Fiabilidad 1.2.6 (2026-12-29)
+
+- **Sincronización:** la mezcla de tres vías usaba una sola base para todos los equipos; en la segunda sincronización, el archivo antiguo de un equipo apagado parecía un cambio nuevo y deshacía borrados y ajustes. Ahora `SyncState.Stamps` guarda por clave el momento del último cambio (una marca sin valor es un borrado) y gana el más reciente, sin depender del orden. Un equipo nuevo toma los ajustes compartidos y conserva sus propios elementos. Los archivos ≤ 1.2.5 se leen, pero los cambios de un equipo sin actualizar (salvo altas) no se propagan hasta que se actualice. Las marcas de borrado no caducan.
+- **Atajos y sitios permitidos recibidos** se aplican sin reiniciar.
+- **Direcciones sin esquema:** IP, `localhost`, `*.local`, `*.lan` e `*.internal` se abren por `http`.
+- **Mensajes de la página:** se ignoran pulsaciones simuladas (`isTrusted`); `postMessage` se copia antes de los scripts de la página y el token ya no viaja en los mensajes que ella puede escuchar.
+- **Historial:** solo páginas cargadas con éxito.
+- **Pantalla completa:** `MainWindow.FullScreen.cs` (`ContainsFullScreenElementChanged`). No cubre las apps de la barra lateral.
+- **Caídas:** `MainWindow.Recovery.cs` (`ProcessFailed`): aviso con «Recargar» en la pestaña actual; las demás se recargan al seleccionarlas. Una página bloqueada (`RenderProcessUnresponsive`) solo se registra.
+- **Registro de errores:** `Core/Services/ErrorLog.cs`, siempre activo, 1 MB + anterior, sin direcciones web. Recoge también las excepciones no controladas.
+- **Pruebas en la app real (Debug):** `NOVA_TEST_CMDS` admite además `cdp <método> <json>`, `go` y `reload`.
