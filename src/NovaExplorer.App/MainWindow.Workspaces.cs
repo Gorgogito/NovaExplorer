@@ -53,6 +53,7 @@ public partial class MainWindow
             AutomationProperties.SetAutomationId(btn, "Ws_" + ws.Name);
             AutomationProperties.SetName(btn, ws.Name);
             btn.Click += (_, _) => SwitchWorkspace(ws);
+            AcceptTabs(btn, ws);
             btn.MouseRightButtonUp += (_, e) => { ShowWorkspaceMenu(ws, btn); e.Handled = true; };
             var bar = new Border
             {

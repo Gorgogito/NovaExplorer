@@ -45,6 +45,10 @@ public partial class MainWindow : Window
         InitializeComponent();
         Title = isPrivate ? "NovaExplorer (Privado)" : "NovaExplorer";
 
+        RestorePlacement();
+        LocationChanged += (_, _) => CloseSuggestions();
+        SizeChanged += (_, _) => CloseSuggestions();
+        Closing += (_, _) => SavePlacement();
         InitDownloads();
         _workspaces = App.Workspaces.GetWorkspaces();
         _ws = _workspaces[0];
@@ -392,7 +396,7 @@ public partial class MainWindow : Window
             if (o.View is { } v) v.Visibility = o == t ? Visibility.Visible : Visibility.Collapsed;
         if (t.View is null) _ = EnsureViewAsync(t);
         UpdateFullScreen();
-        AddressBar.Text = t.IsNewTab ? "" : t.Url;
+        SetAddress(t.IsNewTab ? "" : t.Url);
         RefreshChrome();
         Title = $"{t.Title} - NovaExplorer{(_isPrivate ? " (Privado)" : "")}";
         // Una pestaña nueva deja el foco en la barra de direcciones; una con página lo lleva al contenido.
@@ -441,7 +445,7 @@ public partial class MainWindow : Window
         if (_current?.Core is not { } core) return;
         BackBtn.IsEnabled = core.CanGoBack;
         FwdBtn.IsEnabled = core.CanGoForward;
-        if (!AddressBar.IsKeyboardFocused) AddressBar.Text = _current.IsNewTab ? "" : _current.Url;
+        if (!AddressBar.IsKeyboardFocused) SetAddress(_current.IsNewTab ? "" : _current.Url);
         var marked = !_current.IsNewTab && App.Bookmarks.Exists(_current.Url);
         StarBtn.Content = marked ? "" : "";
         StarBtn.Foreground = marked ? (System.Windows.Media.Brush)FindResource("AccentBrush") : (System.Windows.Media.Brush)FindResource("TextBrush");
@@ -465,7 +469,7 @@ public partial class MainWindow : Window
 
     private void AddressBar_KeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape) { AddressBar.Text = _current?.Url ?? ""; _current?.View?.Focus(); e.Handled = true; return; }
+        if (e.Key == Key.Escape) { SetAddress(_current?.Url ?? ""); _current?.View?.Focus(); e.Handled = true; return; }
         if (e.Key != Key.Enter) return;
         Navigate(AddressBar.Text);
         e.Handled = true;
@@ -473,6 +477,7 @@ public partial class MainWindow : Window
 
     private void Navigate(string? input)
     {
+        CloseSuggestions();
         var url = UrlResolver.Resolve(input, App.Settings.SearchTemplate);
         if (url is not null && _current is { Crashed: true } crashed)
         {
@@ -552,6 +557,7 @@ public partial class MainWindow : Window
             else rec.Items.Add(new MenuItem { Header = "No hay pestañas nuevas", IsEnabled = false });
             menu.Items.Add(rec);
         }
+        menu.Items.Add(Item("Ajustes…", () => SettingsWindow.Open(this)));
         menu.Items.Add(Item("Atajos de teclado…", () => Dialogs.Shortcuts(this)));
         menu.Items.Add(Item("Herramientas de desarrollo", () => _current?.Core?.OpenDevToolsWindow(), "F12"));
         var log = Item("Abrir registro de errores", () => System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{Diag.Errors.FilePath}\""));

@@ -179,3 +179,12 @@ Condiciones: compilación **Debug**, un solo equipo (Windows 11, 4 GB de VRAM), 
 - **Caídas:** `MainWindow.Recovery.cs` (`ProcessFailed`): aviso con «Recargar» en la pestaña actual; las demás se recargan al seleccionarlas. Una página bloqueada (`RenderProcessUnresponsive`) solo se registra.
 - **Registro de errores:** `Core/Services/ErrorLog.cs`, siempre activo, 1 MB + anterior, sin direcciones web. Recoge también las excepciones no controladas.
 - **Pruebas en la app real (Debug):** `NOVA_TEST_CMDS` admite además `cdp <método> <json>`, `go` y `reload`.
+
+## Uso diario 1.3.0 (2026-12-29)
+
+- **CI:** `.github/workflows/ci.yml` compila y prueba en cada push a `main` y en cada pull request, desde un clon limpio.
+- **Sugerencias** (`SuggestionService`, `MainWindow.Suggest.cs`): pestañas, marcadores e historial; todas las palabras deben aparecer y pesan el comienzo del sitio, la frecuencia y lo reciente. La primera fila es lo escrito, así que Intro hace lo mismo que antes. No se consulta a ningún buscador.
+- **Arrastrar pestañas** (`TabDrop`, `MainWindow.DragTabs.cs`): en la barra, a una etiqueta de grupo o a un workspace. Entre dos pestañas de un grupo entra en él; lejos del suyo, sale. Las fijadas no se mezclan con las demás. No se puede arrastrar entre ventanas.
+- **Ajustes** (`SettingsWindow.cs`, menú ⋯): buscador (seis o uno propio con `%s`), bloqueador, rendimiento y accesos a los demás diálogos.
+- **Ventana:** recuerda tamaño, posición y maximizado (`WindowPlacement`; ajuste local `window`). Si el monitor ya no está, se coloca en uno visible.
+- **Pruebas en la app real (Debug):** órdenes nuevas `suggest`, `accept`, `drop`, `settings`, `size`, `exit` y `png`.

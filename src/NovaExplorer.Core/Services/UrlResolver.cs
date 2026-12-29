@@ -21,8 +21,11 @@ public static class UrlResolver
         if (!input.Contains(' ') && LooksLikeHost(input))
             return (IsLocalOrIp(input) ? "http://" : "https://") + input;
 
-        return string.Format(searchTemplate, Uri.EscapeDataString(input));
+        return searchTemplate.Replace("{0}", Uri.EscapeDataString(input));
     }
+
+    /// <summary>¿Lo escrito se buscaría, en vez de abrirse como dirección?</summary>
+    public static bool IsSearch(string input) => Resolve(input, "{0}") == Uri.EscapeDataString(input.Trim());
 
     /// <summary>Argumento de línea de comandos: las rutas de archivos existentes pasan a file://; lo demás queda igual.</summary>
     public static string? FromCommandLine(string? arg) =>

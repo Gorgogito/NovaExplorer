@@ -185,6 +185,8 @@ public partial class MainWindow
         catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException) { }
     }
 
+    internal void OpenAriaSettings() => Dialogs.AriaSettings(this, () => _aria?.Reload());
+
     private void AddCurrentToSidebar()
     {
         if (_current is null || _current.IsNewTab || !Uri.TryCreate(_current.Url, UriKind.Absolute, out var u)) return;

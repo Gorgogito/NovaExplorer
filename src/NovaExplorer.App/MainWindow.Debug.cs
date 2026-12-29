@@ -89,6 +89,30 @@ public partial class MainWindow
                 case "wsedit": EditWorkspace(_workspaces.First(w => w.Name == p[1])); break;
                 case "js": result = await _current!.Core!.ExecuteScriptAsync(line[3..]); break;
                 case "cdp": result = await _current!.Core!.CallDevToolsProtocolMethodAsync(p[1], p.Length > 2 ? p[2] : "{}"); break;
+                case "suggest": await SuggestAsync(line[7..]); break;
+                case "accept": AcceptSuggestion((SuggestionRow)SuggestList.Items[int.Parse(p[1])]!); break;
+                case "drop": DropTab(Tab(int.Parse(p[1]))!, int.Parse(p[2])); break;
+                case "settings": SettingsWindow.Open(this); break;
+                case "size": { var v = p[2].Split(','); Left = int.Parse(p[1]); Top = int.Parse(v[0]); Width = int.Parse(v[1]); Height = int.Parse(v[2]); break; }
+                case "png":   // dibuja la interfaz (no el contenido web) en un archivo
+                {
+                    var el = (FrameworkElement)(p[1] == "suggest" ? SuggestPopup.Child : p[1] == "settings" ? OwnedWindows.OfType<SettingsWindow>().First().Content : Content);
+                    var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap((int)el.ActualWidth, (int)el.ActualHeight, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+                    var v = new System.Windows.Media.DrawingVisual();
+                    using (var dc = v.RenderOpen())
+                    {
+                        var r = new Rect(0, 0, el.ActualWidth, el.ActualHeight);
+                        dc.DrawRectangle((System.Windows.Media.Brush)FindResource("BgBrush"), null, r);
+                        dc.DrawRectangle(new System.Windows.Media.VisualBrush(el) { Stretch = System.Windows.Media.Stretch.None }, null, r);
+                    }
+                    bmp.Render(v);
+                    var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
+                    enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
+                    using var f = File.Create(p[2]);
+                    enc.Save(f);
+                    break;
+                }
+                case "exit": Close(); return;
                 case "go": Navigate(line[3..]); break;
                 case "reload": Reload_Click(this, new RoutedEventArgs()); break;
                 case "rename-ws": App.Workspaces.RenameWorkspace(_ws.Id, p[1]); break;
@@ -112,6 +136,7 @@ public partial class MainWindow
             appBlocked = _appGuards.ToDictionary(k => k.Key, v => v.Value.BlockedCount),
             downloads = _downloads.Select(d => new { d.FileName, d.Status, d.Percent, d.Live, d.Resumable, attached = d.View is not null }),
             downloadsText = DownloadsText.Text, downloadsOpen = DownloadsPopup.IsOpen, parked = _parkedViews.Count,
+            suggestions = SuggestPopup.IsOpen ? SuggestList.Items.Cast<SuggestionRow>().Select(r => $"{r.Item?.Kind.ToString() ?? "-"}|{r.Title}|{r.Detail}") : null, address = AddressBar.Text, pos = new { Left, Top },
             fullScreen = _windowed is not null, bounds = new { ActualWidth, ActualHeight }, windowState = WindowState.ToString(), tabBar = TabBar.IsVisible, crashed = _current?.Crashed,
             history = App.History.Search().Select(h => h.Url),
             panel = PanelBorder.Visibility == Visibility.Visible ? _activeApp?.Name : null,

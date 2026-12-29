@@ -94,7 +94,7 @@ public sealed class AriaPanel : UserControl
         title.FontWeight = FontWeights.SemiBold;
         var gear = new Button { Style = PillStyle, Content = "⚙", Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(6, 0, 0, 0), ToolTip = "Ajustes de Aria (local o en la nube)" };
         AutomationProperties.SetAutomationId(gear, "AriaSettings");
-        gear.Click += (_, _) => Dialogs.AriaSettings(Window.GetWindow(this)!, () => _ = ReloadAsync());
+        gear.Click += (_, _) => Dialogs.AriaSettings(Window.GetWindow(this)!, Reload);
         DockPanel.SetDock(gear, Dock.Right);
         header.Children.Add(gear);
         DockPanel.SetDock(_models, Dock.Right);
@@ -153,6 +153,9 @@ public sealed class AriaPanel : UserControl
     }
 
     /// <summary>Se llama al cambiar el proveedor o la clave en los ajustes.</summary>
+    /// <summary>Vuelve a leer el proveedor y los modelos tras cambiar los ajustes.</summary>
+    public void Reload() => _ = ReloadAsync();
+
     internal async Task ReloadAsync()
     {
         ApplyProvider();

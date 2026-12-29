@@ -121,11 +121,16 @@ public partial class MainWindow
     private void OpenTabSearch()
     {
         var entries = _tabs.Select(t => new TabEntry(t, _workspaces.FirstOrDefault(w => w.Id == t.WorkspaceId)?.Name ?? "")).ToList();
-        Dialogs.TabSearch(this, entries, t =>
-        {
-            if (t.WorkspaceId != _ws.Id) { _ws = _workspaces.First(w => w.Id == t.WorkspaceId); RebuildRail(); _groupView.Refresh(); _tabView.Refresh(); }
-            TabStrip.SelectedItem = t;
-        });
+        Dialogs.TabSearch(this, entries, GoToTab);
+    }
+
+    /// <summary>Selecciona la pestaña, cambiando de workspace y desplegando su grupo si hace falta.</summary>
+    private void GoToTab(TabModel t)
+    {
+        if (t.WorkspaceId != _ws.Id) { _ws = _workspaces.First(w => w.Id == t.WorkspaceId); RebuildRail(); _groupView.Refresh(); }
+        if (_groups.FirstOrDefault(g => g.Id == t.GroupId) is { Collapsed: true } g) { g.Collapsed = false; SaveGroup(g); }
+        _tabView.Refresh();
+        TabStrip.SelectedItem = t;
     }
 }
 

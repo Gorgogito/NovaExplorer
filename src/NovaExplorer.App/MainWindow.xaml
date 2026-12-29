@@ -51,16 +51,20 @@
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <Border Background="{Binding Brush}" CornerRadius="10" Padding="9,3" Margin="0,0,6,0" Cursor="Hand"
-                                MouseLeftButtonUp="GroupChip_Click" MouseRightButtonUp="GroupChip_RightClick" Tag="{Binding}">
+                                MouseLeftButtonUp="GroupChip_Click" MouseRightButtonUp="GroupChip_RightClick" Tag="{Binding}"
+                                AllowDrop="True" DragOver="Target_DragOver" Drop="GroupChip_Drop">
                             <TextBlock Text="{Binding Label}" Foreground="White" FontSize="11.5" FontWeight="SemiBold"/>
                         </Border>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+            <Grid>
             <ListBox x:Name="TabStrip" Background="Transparent" BorderThickness="0"
                      ItemContainerStyle="{StaticResource TabItemStyle}"
                      ScrollViewer.HorizontalScrollBarVisibility="Hidden" ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                     PreviewMouseWheel="TabStrip_MouseWheel" SelectionChanged="TabStrip_SelectionChanged" PreviewMouseDown="TabStrip_PreviewMouseDown" PreviewMouseRightButtonUp="TabStrip_PreviewMouseRightButtonUp">
+                     PreviewMouseWheel="TabStrip_MouseWheel" SelectionChanged="TabStrip_SelectionChanged" PreviewMouseDown="TabStrip_PreviewMouseDown" PreviewMouseRightButtonUp="TabStrip_PreviewMouseRightButtonUp"
+                     PreviewMouseLeftButtonDown="TabStrip_PreviewMouseLeftButtonDown" PreviewMouseMove="TabStrip_PreviewMouseMove"
+                     AllowDrop="True" DragOver="TabStrip_DragOver" DragLeave="TabStrip_DragLeave" Drop="TabStrip_Drop">
                 <ListBox.ItemsPanel>
                     <ItemsPanelTemplate><local:TabStripPanel/></ItemsPanelTemplate>
                 </ListBox.ItemsPanel>
@@ -97,6 +101,9 @@
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>
+            <!-- Marca de dónde caerá la pestaña arrastrada -->
+            <Border x:Name="DropMark" Width="3" CornerRadius="1.5" HorizontalAlignment="Left" Background="{DynamicResource AccentBrush}" IsHitTestVisible="False" Visibility="Collapsed"/>
+            </Grid>
         </DockPanel>
 
         <!-- Barra de herramientas -->
@@ -113,7 +120,46 @@
             </StackPanel>
             <TextBox x:Name="AddressBar" AutomationProperties.AutomationId="AddressBar" Grid.Column="1" Style="{StaticResource AddressBox}" Height="32" Margin="4,0"
                      GotKeyboardFocus="AddressBar_GotKeyboardFocus" PreviewMouseLeftButtonDown="AddressBar_PreviewMouseDown"
+                     PreviewKeyDown="AddressBar_PreviewKeyDown" TextChanged="AddressBar_TextChanged" LostKeyboardFocus="AddressBar_LostKeyboardFocus"
                      KeyDown="AddressBar_KeyDown"/>
+            <Popup x:Name="SuggestPopup" PlacementTarget="{Binding ElementName=AddressBar}" Placement="Bottom" VerticalOffset="4" StaysOpen="True" AllowsTransparency="True" Focusable="False"
+                   Width="{Binding ActualWidth, ElementName=AddressBar}">
+                <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrushNova}" BorderThickness="1" CornerRadius="10" Padding="4">
+                    <ListBox x:Name="SuggestList" AutomationProperties.AutomationId="SuggestList" AutomationProperties.Name="Sugerencias" Background="Transparent" BorderThickness="0" Focusable="False"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" MouseLeftButtonUp="SuggestList_MouseUp">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="Focusable" Value="False"/>
+                                <Setter Property="Cursor" Value="Hand"/>
+                                <Setter Property="AutomationProperties.Name" Value="{Binding Title}"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Border x:Name="bd" Background="Transparent" CornerRadius="6" Padding="10,7">
+                                                <ContentPresenter/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="bd" Property="Background" Value="{DynamicResource BgBrush}"/></Trigger>
+                                                <Trigger Property="IsSelected" Value="True"><Setter TargetName="bd" Property="Background" Value="{DynamicResource HoverBrush}"/></Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Background="Transparent">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="26"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*" MinWidth="120"/></Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding Glyph}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="13" MaxWidth="420" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextBrush}"/>
+                                    <TextBlock Grid.Column="2" Text="{Binding Detail}" FontSize="12" Margin="12,0,0,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{DynamicResource SubTextBrush}"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Border>
+            </Popup>
             <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="4,0,8,0" VerticalAlignment="Center">
                 <Button x:Name="ShieldBtn" AutomationProperties.AutomationId="ShieldBtn" Style="{StaticResource ToolButton}" Width="Auto" MinWidth="32" Padding="8,0"
                         ToolTip="Protección" Click="Shield_Click">

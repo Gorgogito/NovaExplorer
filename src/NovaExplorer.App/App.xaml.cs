@@ -17,6 +17,7 @@ public partial class App : Application
     public static ShortcutMap Shortcuts { get; private set; } = null!;
     public static AdBlockService AdBlock { get; private set; } = null!;
     public static SyncService Sync { get; private set; } = null!;
+    public static SuggestionService Suggestions { get; private set; } = null!;
     public static FlowService Flow { get; private set; } = null!;
 
     /// <summary>Secreto de sesión: las páginas web no pueden fabricar mensajes hacia el navegador.</summary>
@@ -42,6 +43,7 @@ public partial class App : Application
         Settings = new SettingsService(Db);
         Bookmarks = new BookmarkService(Db);
         History = new HistoryService(Db);
+        Suggestions = new SuggestionService(Db);
         SpeedDial = new SpeedDialService(Db, Settings);
         Workspaces = new WorkspaceService(Db);
         Shortcuts = new ShortcutMap(Settings);
