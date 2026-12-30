@@ -9,6 +9,9 @@ Navegador personal para **Windows** (C# .NET 10 + WPF + WebView2) con un **bloqu
 ## Qué incluye
 
 - **Bloqueador** (la prioridad del proyecto): el motor de Brave ([adblock-rust](https://github.com/brave/adblock-rust)) envuelto en una DLL de Rust, con las listas EasyList, EasyPrivacy, uBlock filters (+ Badware, Privacidad, Unbreak, Quick fixes, Avisos de cookies) y Peter Lowe. Filtros de red y cosméticos, **32 scriptlets propios** compatibles con los de uBlock Origin (anuncios de YouTube incluidos), mejora automática a HTTPS, limpieza de parámetros de rastreo y lista de sitios permitidos. También protege las apps de la barra lateral.
+- **Bloqueador a tu medida** (menú del escudo): oculta cualquier elemento de una página con un clic, mira qué se ha bloqueado y permite un dominio solo en ese sitio, elige las listas y escribe tus propias reglas.
+- **Marcadores con carpetas** (clic derecho en la estrella para editar) e importación desde Chrome, Edge, Brave, Vivaldi, Opera o un archivo HTML.
+- **Tus datos**: borra historial, caché y cookies del periodo que elijas (Ctrl+Mayús+Supr) y, si quieres, haz que el historial caduque solo (Ajustes).
 - **Barra de direcciones** con sugerencias de pestañas abiertas, marcadores e historial (sin enviar lo que escribes), y buscador a elegir en Ajustes.
 - **Pestañas:** se arrastran para reordenarlas, agruparlas o moverlas de espacio; espacios de trabajo (con el icono y el color que elijas), grupos de pestañas, pestañas fijadas, restauración de sesión, búsqueda de pestañas, suspensión y descarte automático de pestañas inactivas, ventana privada, atajos configurables y color de acento.
 - **Barra lateral:** apps web (WhatsApp, Telegram, Spotify… o las que añadas) con perfil aislado, y **Aria**, un asistente de IA que resume, explica y traduce páginas. Funciona con [Ollama](https://ollama.com) en local (nada sale del equipo) o, opcionalmente, con un proveedor gratuito en la nube (Groq, OpenRouter, Gemini).
@@ -41,7 +44,7 @@ No hace falta hacerlo a mano: `NovaExplorer.Core.csproj` ejecuta `cargo build --
 ```powershell
 dotnet build                   # toda la solución (Debug)
 dotnet run --project src\NovaExplorer.App
-dotnet test                    # 172 pruebas de .NET + 66 de scriptlets en Node
+dotnet test                    # 197 pruebas de .NET + 66 de scriptlets en Node
 ```
 
 La primera vez, la app descarga las listas del bloqueador (unos segundos); después las actualiza sola cada día.

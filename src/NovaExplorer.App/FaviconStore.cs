@@ -52,6 +52,14 @@ public static class FaviconStore
         catch { return null; }
     }
 
+    /// <summary>Olvida todos los iconos: su lista revela los sitios visitados.</summary>
+    public static void Clear()
+    {
+        Memory.Clear();
+        Tried.Clear();
+        if (Directory.Exists(Dir)) foreach (var f in Directory.EnumerateFiles(Dir, "*.png")) File.Delete(f);
+    }
+
     public static void Save(string? url, BitmapSource icon)
     {
         if (HostOf(url) is not { } host) return;

@@ -20,7 +20,8 @@ public sealed class AdBlockService : IDisposable
     private volatile AdBlockEngine? _engine;
     private long _totalBlocked;
 
-    public IReadOnlyList<FilterList> Lists { get; } = FilterListCatalog.Defaults;
+    /// <summary>El catálogo con lo que el usuario haya activado o desactivado.</summary>
+    public IReadOnlyList<FilterList> Lists { get; private set; } = FilterListCatalog.Defaults;
     public AdBlockState State { get; private set; } = AdBlockState.Loading;
     public string StatusText { get; private set; } = "Cargando listas…";
     public DateTime? LastUpdateUtc { get; private set; }
@@ -37,6 +38,7 @@ public sealed class AdBlockService : IDisposable
         _cachePath = Path.Combine(dataDir, "engine.bin");
         _fingerprintPath = Path.Combine(dataDir, "engine.fp");
         LoadAllowlist();
+        LoadListChoices();
     }
 
     private volatile bool _enabled;
@@ -116,6 +118,63 @@ public sealed class AdBlockService : IDisposable
         LoadAllowlist();
     }
 
+    // ───────────── Listas elegidas y reglas propias ─────────────
+
+    private const string ListsKey = "adblock_lists";
+
+    /// <summary>Solo se guarda lo que difiere del catálogo («id=1,id=0»), para que sus valores por defecto puedan cambiar.</summary>
+    private void LoadListChoices()
+    {
+        var saved = (_settings.Get(ListsKey) ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(x => x.Split('='))
+            .Where(x => x.Length == 2).GroupBy(x => x[0]).ToDictionary(g => g.Key, g => g.Last()[1] == "1");
+        Lists = [.. FilterListCatalog.Defaults.Select(l => l with { Enabled = saved.TryGetValue(l.Id, out var on) ? on : l.Enabled })];
+    }
+
+    /// <summary>Guarda qué listas se usan y las reglas propias, descarga lo que falte y reconstruye el motor. Devuelve las listas que no se pudieron descargar.</summary>
+    public async Task<List<FilterList>> ApplyAsync(IReadOnlySet<string> enabledIds, string customText)
+    {
+        _settings.Set(ListsKey, string.Join(',', FilterListCatalog.Defaults.Where(l => l.Enabled != enabledIds.Contains(l.Id)).Select(l => $"{l.Id}={(l.Enabled ? 0 : 1)}")));
+        LoadListChoices();
+        lock (_customLock) WriteCustom(customText);
+        var lists = Lists;
+        if (lists.Any(l => l.Enabled && !File.Exists(_store.PathFor(l)))) await _store.UpdateAsync(lists.Where(l => !File.Exists(_store.PathFor(l))), force: false, _cts.Token);
+        await TryBuildFromDiskAsync();
+        return [.. lists.Where(l => l.Enabled && !File.Exists(_store.PathFor(l)))];
+    }
+
+    /// <summary>Fecha de la última descarga o comprobación de una lista; null si no está en disco.</summary>
+    public DateTime? ListDate(FilterList l) => File.Exists(_store.PathFor(l)) ? File.GetLastWriteTime(_store.PathFor(l)) : null;
+
+    private readonly object _customLock = new();
+
+    public string CustomText { get { lock (_customLock) return File.Exists(_store.CustomPath) ? File.ReadAllText(_store.CustomPath) : ""; } }
+
+    private void WriteCustom(string text)
+    {
+        if (text == CustomText) return;
+        var tmp = _store.CustomPath + ".tmp";
+        File.WriteAllText(tmp, text);
+        File.Move(tmp, _store.CustomPath, overwrite: true);
+    }
+
+    /// <summary>Añade una regla propia (si no estaba) y la pone en marcha.</summary>
+    public async Task AddCustomRuleAsync(string rule)
+    {
+        lock (_customLock)
+        {
+            var text = CustomText;
+            if (CustomRules.Lines(text).Contains(rule)) return;
+            WriteCustom((text.Length == 0 || text.EndsWith('\n') ? text : text + "\n") + rule + "\n");
+        }
+        await TryBuildFromDiskAsync();
+    }
+
+    public async Task RemoveCustomRulesAsync(IReadOnlyCollection<string> rules)
+    {
+        lock (_customLock) WriteCustom(string.Join('\n', CustomText.Split('\n').Where(l => !rules.Contains(l.Trim()))));
+        await TryBuildFromDiskAsync();
+    }
+
     // ───────────── Ciclo de vida ─────────────
 
     /// <summary>Carga el motor (caché → listas locales → descarga) y programa actualizaciones diarias.</summary>
@@ -188,8 +247,10 @@ public sealed class AdBlockService : IDisposable
     {
         var native = NativeVersion();
         var fp = _store.Fingerprint(Lists, native);
-        var available = Lists.Where(l => l.Enabled && File.Exists(_store.PathFor(l))).ToList();
-        if (available.Count == 0 && !File.Exists(_store.CustomPath)) return null;
+        var lists = Lists;
+        var available = lists.Where(l => l.Enabled && File.Exists(_store.PathFor(l))).ToList();
+        // Sin ninguna lista activada el motor se queda solo con las reglas propias; con listas activadas y ninguna en disco, falta descargarlas.
+        if (available.Count == 0 && lists.Any(l => l.Enabled) && !File.Exists(_store.CustomPath)) return null;
 
         AdBlockEngine? engine = null;
         if (!forceRebuild && File.Exists(_cachePath) && File.Exists(_fingerprintPath) && File.ReadAllText(_fingerprintPath) == fp)
@@ -197,7 +258,7 @@ public sealed class AdBlockService : IDisposable
 
         if (engine is null)
         {
-            var sb = new StringBuilder();
+            var sb = new StringBuilder("\n");
             foreach (var l in available) sb.Append(File.ReadAllText(_store.PathFor(l))).Append('\n');
             if (File.Exists(_store.CustomPath)) sb.Append(File.ReadAllText(_store.CustomPath)).Append('\n');
             engine = AdBlockEngine.Create(sb.ToString());

@@ -92,11 +92,17 @@ public partial class MainWindow
                 case "suggest": await SuggestAsync(line[7..]); break;
                 case "accept": AcceptSuggestion((SuggestionRow)SuggestList.Items[int.Parse(p[1])]!); break;
                 case "drop": DropTab(Tab(int.Parse(p[1]))!, int.Parse(p[2])); break;
+                case "library": { var w = new LibraryWindow(p[1] == "history" ? LibraryMode.History : LibraryMode.Bookmarks, this); w.Show(); if (p.Length > 2) w.Import(p[2]); break; }
+                case "clear": { var v = p[2].Split(','); result = await ClearDataAsync(p[1] == "all" ? null : TimeSpan.FromHours(int.Parse(p[1])), v.Contains("history"), v.Contains("cache"), v.Contains("cookies")) ?? "ok"; break; }
+                case "pick": _ = PickElementAsync(); break;
+                case "allow": { var w = new BlockedWindow(this, _current!); w.Show(); await w.AllowAsync(_current!.Blocked.Entries.First(x => x.Host == p[1])); break; }
+                case "unrule": await RemoveSiteRulesAsync(NovaExplorer.Core.AdBlock.CustomRules.ForSite(App.AdBlock.CustomText, CurrentHost!)); break;
+                case "filters": { var w = FiltersWindow.Open(this); if (p.Length > 1) await w.SaveAsync(); break; }
                 case "settings": SettingsWindow.Open(this); break;
                 case "size": { var v = p[2].Split(','); Left = int.Parse(p[1]); Top = int.Parse(v[0]); Width = int.Parse(v[1]); Height = int.Parse(v[2]); break; }
                 case "png":   // dibuja la interfaz (no el contenido web) en un archivo
                 {
-                    var el = (FrameworkElement)(p[1] == "suggest" ? SuggestPopup.Child : p[1] == "settings" ? OwnedWindows.OfType<SettingsWindow>().First().Content : Content);
+                    var el = (FrameworkElement)(p[1] == "suggest" ? SuggestPopup.Child : p[1] == "main" ? Content : OwnedWindows.Cast<Window>().Last(w => w.GetType().Name == p[1]).Content);
                     var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap((int)el.ActualWidth, (int)el.ActualHeight, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
                     var v = new System.Windows.Media.DrawingVisual();
                     using (var dc = v.RenderOpen())
@@ -137,6 +143,8 @@ public partial class MainWindow
             downloads = _downloads.Select(d => new { d.FileName, d.Status, d.Percent, d.Live, d.Resumable, attached = d.View is not null }),
             downloadsText = DownloadsText.Text, downloadsOpen = DownloadsPopup.IsOpen, parked = _parkedViews.Count,
             suggestions = SuggestPopup.IsOpen ? SuggestList.Items.Cast<SuggestionRow>().Select(r => $"{r.Item?.Kind.ToString() ?? "-"}|{r.Title}|{r.Detail}") : null, address = AddressBar.Text, pos = new { Left, Top },
+            bookmarks = App.Bookmarks.Search().Select(b => $"{b.Folder}|{b.Title}"),
+            rules = App.AdBlock.CustomText, blocked = _current?.Blocked.Entries.Select(b => $"{b.Host}|{b.Type}|{b.Count}"), picking = _current?.Picking,
             fullScreen = _windowed is not null, bounds = new { ActualWidth, ActualHeight }, windowState = WindowState.ToString(), tabBar = TabBar.IsVisible, crashed = _current?.Crashed,
             history = App.History.Search().Select(h => h.Url),
             panel = PanelBorder.Visibility == Visibility.Visible ? _activeApp?.Name : null,

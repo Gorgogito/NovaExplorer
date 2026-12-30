@@ -17,6 +17,7 @@ public sealed class ShortcutMap
         ["bookmark"] = ("Marcador", "ctrl+d"),
         ["bookmarks"] = ("Administrar marcadores", "ctrl+shift+b"),
         ["history"] = ("Historial", "ctrl+h"),
+        ["cleardata"] = ("Borrar datos de navegación", "ctrl+shift+delete"),
         ["downloads"] = ("Descargas", "ctrl+j"),
         ["tabsearch"] = ("Buscar en pestañas", "ctrl+space"),
         ["sidebar"] = ("Mostrar/ocultar barra lateral", "ctrl+shift+s"),
@@ -84,7 +85,7 @@ public sealed class ShortcutMap
     public static string Display(string combo) => string.Join('+', combo.Split('+').Select(p => p switch
     {
         "ctrl" => "Ctrl", "alt" => "Alt", "shift" => "Mayús", "space" => "Espacio", "tab" => "Tab",
-        "arrowleft" => "←", "arrowright" => "→", "arrowup" => "↑", "arrowdown" => "↓",
+        "arrowleft" => "←", "arrowright" => "→", "arrowup" => "↑", "arrowdown" => "↓", "delete" => "Supr",
         _ => p.Length <= 3 ? p.ToUpperInvariant() : char.ToUpperInvariant(p[0]) + p[1..],
     }));
 }

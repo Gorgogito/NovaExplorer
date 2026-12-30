@@ -38,6 +38,15 @@ public sealed class SettingsWindow : Window
         Toggle("Mejorar conexiones a HTTPS", "Si el sitio no lo admite, vuelve a http.", App.Settings.HttpsUpgrade, on => App.Settings.HttpsUpgrade = on, "Set_Https");
         Toggle("Quitar rastreadores de las direcciones", "Elimina parámetros como utm_source o fbclid.", App.Settings.StripTracking, on => App.Settings.StripTracking = on, "Set_Strip");
 
+        Links(("Listas y filtros propios…", () => FiltersWindow.Open(owner)));
+
+        if (!owner.IsPrivate)
+        {
+            Head("Historial y datos");
+            AddHistory();
+            Links(("Borrar datos de navegación…", () => ClearDataWindow.Open(owner)));
+        }
+
         Head("Rendimiento");
         Toggle("Suspender pestañas inactivas", "Libera memoria a los 5 y 30 minutos sin usarlas; antes si el equipo va con batería.", App.Settings.ResourceSaver, on => App.Settings.ResourceSaver = on, "Set_Saver");
 
@@ -92,6 +101,29 @@ public sealed class SettingsWindow : Window
         };
         _panel.Children.Add(combo);
         _panel.Children.Add(own);
+    }
+
+    private void AddHistory()
+    {
+        (string Name, int Days)[] options = [("Siempre", 0), ("Un año", 365), ("6 meses", 180), ("90 días", 90), ("30 días", 30)];
+        var combo = new ComboBox { Padding = new Thickness(8, 5, 8, 5), ItemsSource = options.Select(o => o.Name), Margin = new Thickness(0, 4, 0, 4) };
+        AutomationProperties.SetName(combo, "Conservar el historial");
+        AutomationProperties.SetAutomationId(combo, "Set_History");
+        int Current() => Math.Max(0, Array.FindIndex(options, o => o.Days == App.Settings.HistoryDays));
+        combo.SelectedIndex = Current();
+        combo.SelectionChanged += (_, _) =>
+        {
+            var days = options[combo.SelectedIndex].Days;
+            if (days == App.Settings.HistoryDays) return;
+            var limit = DateTime.UtcNow.AddDays(-days);
+            var old = days == 0 ? 0 : App.History.CountBefore(limit);
+            if (old > 0 && MessageBox.Show(this, $"Se borrarán ahora {old:N0} visitas anteriores al {limit.ToLocalTime():d}. No se puede deshacer.\n\n¿Continuar?", "Historial",
+                MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) { combo.SelectedIndex = Current(); return; }
+            App.Settings.HistoryDays = days;
+            if (old > 0) App.History.Purge(limit);
+        };
+        Note("Conservar el historial");
+        _panel.Children.Add(combo);
     }
 
     private static TextBlock Text(string text, double size, string brush, double top)

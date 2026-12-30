@@ -44,11 +44,28 @@ public sealed class HistoryService(NovaDatabase db)
         cmd.ExecuteNonQuery();
     }
 
-    public void Clear()
+    /// <summary>Borra las visitas desde un momento dado (null: todas). Devuelve cuántas.</summary>
+    public int ClearSince(DateTime? utc) => Delete("visited_utc >= $d", utc ?? DateTime.MinValue);
+
+    /// <summary>Borra las visitas anteriores a un momento dado. Devuelve cuántas.</summary>
+    public int Purge(DateTime olderThanUtc) => Delete("visited_utc < $d", olderThanUtc);
+
+    public int CountBefore(DateTime utc)
     {
         using var c = db.Open();
         using var cmd = c.CreateCommand();
-        cmd.CommandText = "DELETE FROM history";
-        cmd.ExecuteNonQuery();
+        cmd.CommandText = "SELECT COUNT(*) FROM history WHERE visited_utc < $d";
+        cmd.Parameters.AddWithValue("$d", utc.ToString("o"));
+        return Convert.ToInt32(cmd.ExecuteScalar());
+    }
+
+    // Las fechas se guardan siempre en UTC con formato «o»: el orden del texto es el del tiempo.
+    private int Delete(string where, DateTime utc)
+    {
+        using var c = db.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "PRAGMA secure_delete=ON; DELETE FROM history WHERE " + where;   // sobrescribe lo borrado en el archivo
+        cmd.Parameters.AddWithValue("$d", utc.ToString("o"));
+        return cmd.ExecuteNonQuery();
     }
 }

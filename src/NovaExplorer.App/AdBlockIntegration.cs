@@ -81,6 +81,7 @@ public static class AdBlockIntegration
         if (!r.Blocked || r.IsException) return;
 
         tab.BlockedCount++;
+        tab.Blocked.Add(url, RequestType(e.ResourceContext));
         if (r.RedirectDataUrl is { } data && TryParseDataUrl(data, out var mime, out var bytes))
         {
             e.Response = core.Environment.CreateWebResourceResponse(
@@ -223,7 +224,7 @@ public static class AdBlockIntegration
         g.MainFrameLoading = true;
         g.ScriptletsRan = false;
         g.Exceptions = [];
-        if (!e.IsRedirected) tab.BlockedCount = 0;
+        if (!e.IsRedirected) { tab.BlockedCount = 0; tab.Blocked.Clear(); }
         Diag.Log($"nav {uri} enabled={svc.Enabled} allow={allowlisted} redirected={e.IsRedirected}");
         RegisterEarly(tab, core, uri);
     }

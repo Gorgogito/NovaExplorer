@@ -85,7 +85,7 @@ public class ServiceTests : IDisposable
         h.Add("Dos", "https://dos.com");
         Assert.Equal(2, h.Search().Count);
         Assert.Single(h.Search("dos"));
-        h.Clear();
+        h.ClearSince(null);
         Assert.Empty(h.Search());
     }
 

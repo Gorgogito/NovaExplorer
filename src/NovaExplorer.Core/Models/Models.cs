@@ -1,6 +1,6 @@
 namespace NovaExplorer.Core.Models;
 
-public sealed record Bookmark(long Id, string Title, string Url, DateTime CreatedUtc);
+public sealed record Bookmark(long Id, string Title, string Url, DateTime CreatedUtc, string Folder = "");
 
 public sealed record HistoryEntry(long Id, string Title, string Url, DateTime VisitedUtc);
 

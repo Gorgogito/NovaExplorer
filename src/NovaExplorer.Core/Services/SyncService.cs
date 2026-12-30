@@ -9,6 +9,8 @@ namespace NovaExplorer.Core.Services;
 public sealed class SyncState
 {
     public SortedDictionary<string, string> Bookmarks { get; set; } = [];
+    /// <summary>Carpeta de cada marcador que tiene una. Aparte de <see cref="Bookmarks"/>: las versiones ≤ 1.3 lo ignoran sin borrarlo.</summary>
+    public SortedDictionary<string, string> Folders { get; set; } = [];
     public SortedDictionary<string, string> SpeedDial { get; set; } = [];
     public SortedDictionary<string, string> Allow { get; set; } = [];
     public SortedDictionary<string, string> Apps { get; set; } = [];
@@ -30,7 +32,7 @@ public sealed class SyncState
     public IEnumerable<(string Kind, SortedDictionary<string, string> Map)> Kinds()
     {
         yield return ("bookmarks", Bookmarks); yield return ("speeddial", SpeedDial); yield return ("allow", Allow);
-        yield return ("apps", Apps); yield return ("settings", Settings);
+        yield return ("folders", Folders); yield return ("apps", Apps); yield return ("settings", Settings);
     }
 }
 
@@ -145,6 +147,7 @@ public sealed class SyncService(NovaDatabase db, SettingsService settings)
             using var r = cmd.ExecuteReader(); while (r.Read()) f(r);
         }
         Each("SELECT url,title,created_utc FROM bookmarks", r => s.Bookmarks[r.GetString(0)] = JsonSerializer.Serialize(new { t = r.GetString(1), c = r.GetString(2) }));
+        Each("SELECT url,folder FROM bookmarks WHERE folder<>''", r => s.Folders[r.GetString(0)] = r.GetString(1));
         Each("SELECT url,title,position FROM speed_dial", r => s.SpeedDial[r.GetString(0)] = JsonSerializer.Serialize(new { t = r.GetString(1), p = r.GetInt32(2) }));
         Each("SELECT host FROM adblock_allow", r => s.Allow[r.GetString(0)] = "1");
         foreach (var k in SyncedSettings) if (settings.Get(k) is { } v) s.Settings[k] = v;
@@ -187,6 +190,8 @@ public sealed class SyncService(NovaDatabase db, SettingsService settings)
             Exec("INSERT INTO bookmarks(title,url,created_utc) VALUES($t,$u,$c) ON CONFLICT(url) DO UPDATE SET title=$t, created_utc=$c",
                 ("$t", d.RootElement.GetProperty("t").GetString()!), ("$u", url), ("$c", d.RootElement.GetProperty("c").GetString()!));
         }
+        foreach (var url in m.Folders.Keys.Union(local.Folders.Keys))
+            Exec("UPDATE bookmarks SET folder=$f WHERE url=$u", ("$f", m.Folders.GetValueOrDefault(url, "")), ("$u", url));
         foreach (var k in local.SpeedDial.Keys.Where(k => !m.SpeedDial.ContainsKey(k))) Exec("DELETE FROM speed_dial WHERE url=$u", ("$u", k));
         foreach (var (url, json) in m.SpeedDial)
         {
@@ -246,6 +251,8 @@ public sealed class SyncService(NovaDatabase db, SettingsService settings)
         var local = Stamp(LoadBase(), ReadLocal(), remote, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         var cur = Merge(local, remote);
         RenumberApps(cur);
+        // La carpeta de un marcador que ya no existe no se puede guardar: se quita para que no parezca un cambio en la próxima lectura.
+        foreach (var url in cur.Folders.Keys.Where(u => !cur.Bookmarks.ContainsKey(u)).ToList()) cur.Folders.Remove(url);
         var (add, rem, chg) = ApplyLocal(cur, local);
         settings.Set("sync_base", Encoding.UTF8.GetString(Pack(cur)));
 

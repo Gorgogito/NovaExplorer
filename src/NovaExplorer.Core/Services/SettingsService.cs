@@ -51,6 +51,13 @@ public sealed class SettingsService(NovaDatabase db)
         set => Set("strip_tracking", value ? "1" : "0");
     }
 
+    /// <summary>Días que se conserva el historial; 0 = siempre.</summary>
+    public int HistoryDays
+    {
+        get => int.TryParse(Get("history_days"), out var d) && d > 0 ? d : 0;
+        set => Set("history_days", value.ToString());
+    }
+
     /// <summary>Suspender y descartar pestañas inactivas para ahorrar RAM y batería.</summary>
     public bool ResourceSaver
     {

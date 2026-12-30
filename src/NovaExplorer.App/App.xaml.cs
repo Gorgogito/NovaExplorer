@@ -44,6 +44,7 @@ public partial class App : Application
         Bookmarks = new BookmarkService(Db);
         History = new HistoryService(Db);
         Suggestions = new SuggestionService(Db);
+        if (Settings.HistoryDays is > 0 and var days) _ = Task.Run(() => History.Purge(DateTime.UtcNow.AddDays(-days)));
         SpeedDial = new SpeedDialService(Db, Settings);
         Workspaces = new WorkspaceService(Db);
         Shortcuts = new ShortcutMap(Settings);

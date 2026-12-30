@@ -55,6 +55,7 @@ public partial class MainWindow
         {
             Key.Tab => "tab",
             Key.Space => "space",
+            Key.Delete => "delete",
             Key.F5 => "f5",
             Key.F12 => "f12",
             Key.Left => "arrowleft",
@@ -86,6 +87,7 @@ public partial class MainWindow
             case "private": OpenPrivateWindow(); return true;
             case "bookmark": ToggleBookmark(); return true;
             case "history": OpenLibrary(LibraryMode.History); return true;
+            case "cleardata": ClearDataWindow.Open(this); return true;
             case "downloads": ToggleDownloads(); return true;
             case "bookmarks": OpenLibrary(LibraryMode.Bookmarks); return true;
             case "reopen": if (_closedTabs.Count > 0) _ = AddTabAsync(_closedTabs.Pop()); return true;

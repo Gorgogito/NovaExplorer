@@ -3,23 +3,28 @@ using System.Net.Http.Headers;
 
 namespace NovaExplorer.Core.AdBlock;
 
-public sealed record FilterList(string Id, string Name, string Url, bool Enabled = true);
+/// <param name="Note">Para qué sirve, en palabras del usuario.</param>
+public sealed record FilterList(string Id, string Name, string Note, string Url, bool Enabled = true);
 
 public static class FilterListCatalog
 {
+    private const string AdGuard = "https://filters.adtidy.org/extension/ublock/filters/";
     private const string UAssets = "https://ublockorigin.github.io/uAssets/filters/";
 
     public static readonly FilterList[] Defaults =
     [
-        new("easylist", "EasyList", "https://easylist.to/easylist/easylist.txt"),
-        new("easyprivacy", "EasyPrivacy", "https://easylist.to/easylist/easyprivacy.txt"),
-        new("ubo-filters", "uBlock filters", UAssets + "filters.min.txt"),
-        new("ubo-badware", "uBlock – Badware", UAssets + "badware.min.txt"),
-        new("ubo-privacy", "uBlock – Privacidad", UAssets + "privacy.min.txt"),
-        new("ubo-unbreak", "uBlock – Unbreak", UAssets + "unbreak.min.txt"),
-        new("ubo-quick-fixes", "uBlock – Quick fixes", UAssets + "quick-fixes.min.txt"),
-        new("ubo-cookies", "uBlock – Avisos de cookies", UAssets + "annoyances-cookies.txt"),
-        new("peter-lowe", "Peter Lowe's Ad servers", "https://pgl.yoyo.org/adservers/serverlist.php?hostformat=adblockplus&showintro=0&mimetype=plaintext"),
+        new("easylist", "EasyList", "Anuncios", "https://easylist.to/easylist/easylist.txt"),
+        new("easyprivacy", "EasyPrivacy", "Rastreadores", "https://easylist.to/easylist/easyprivacy.txt"),
+        new("ubo-filters", "uBlock filters", "Anuncios y avisos contra bloqueadores (incluye YouTube)", UAssets + "filters.min.txt"),
+        new("ubo-badware", "uBlock – Badware", "Sitios peligrosos o engañosos", UAssets + "badware.min.txt"),
+        new("ubo-privacy", "uBlock – Privacidad", "Rastreadores", UAssets + "privacy.min.txt"),
+        new("ubo-unbreak", "uBlock – Unbreak", "Arregla sitios que otras listas estropean", UAssets + "unbreak.min.txt"),
+        new("ubo-quick-fixes", "uBlock – Quick fixes", "Correcciones urgentes", UAssets + "quick-fixes.min.txt"),
+        new("ubo-cookies", "uBlock – Avisos de cookies", "Oculta los avisos de cookies", UAssets + "annoyances-cookies.txt"),
+        new("peter-lowe", "Peter Lowe's Ad servers", "Servidores de anuncios y rastreo", "https://pgl.yoyo.org/adservers/serverlist.php?hostformat=adblockplus&showintro=0&mimetype=plaintext"),
+        new("adguard-es", "AdGuard – Español y portugués", "Anuncios de sitios en español y portugués", AdGuard + "9.txt", Enabled: false),
+        new("adguard-social", "AdGuard – Redes sociales", "Botones de «Me gusta», compartir y similares", AdGuard + "4.txt", Enabled: false),
+        new("ubo-annoyances", "uBlock – Otras molestias", "Ventanas de suscripción, avisos flotantes y similares", UAssets + "annoyances-others.txt", Enabled: false),
     ];
 
     public const string ResourcesUrl = "https://raw.githubusercontent.com/brave/adblock-resources/master/dist/resources.json";

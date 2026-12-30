@@ -6,6 +6,7 @@ namespace NovaExplorer.Core.Data;
 public sealed class NovaDatabase
 {
     private readonly string _connectionString;
+    private readonly string _path;
 
     public static string DefaultPath => Path.Combine(AppPaths.DataDir, "nova.db");
 
@@ -14,6 +15,7 @@ public sealed class NovaDatabase
         path ??= DefaultPath;
         var dir = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+        _path = path;
         _connectionString = new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString();
         Initialize();
     }
@@ -25,8 +27,45 @@ public sealed class NovaDatabase
         return c;
     }
 
+    /// <summary>Cambios de esquema, en orden. La versión aplicada se guarda en <c>PRAGMA user_version</c>; nunca se modifica uno ya publicado.</summary>
+    private static readonly string[] Migrations =
+    [
+        "ALTER TABLE bookmarks ADD COLUMN folder TEXT NOT NULL DEFAULT ''",   // 1 (1.4.0): carpetas de marcadores
+    ];
+
+    private void Migrate(SqliteConnection c, bool existed)
+    {
+        using var get = c.CreateCommand();
+        get.CommandText = "PRAGMA user_version";
+        var version = Convert.ToInt32(get.ExecuteScalar());
+        if (version >= Migrations.Length) return;
+        if (existed)
+        {
+            // Copia completa antes de tocar datos del usuario. Si no se puede hacer, no se migra.
+            using var copy = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = $"{_path}.v{version}.bak", Pooling = false }.ToString());
+            copy.Open();
+            c.BackupDatabase(copy);
+            // Sin historial: si no, seguiría en la copia después de que el usuario lo borre.
+            using var strip = copy.CreateCommand();
+            strip.CommandText = "DELETE FROM history";
+            strip.ExecuteNonQuery();
+            strip.CommandText = "VACUUM";
+            strip.ExecuteNonQuery();
+        }
+        using var tx = c.BeginTransaction();
+        for (var i = version; i < Migrations.Length; i++)
+        {
+            using var cmd = c.CreateCommand();
+            cmd.Transaction = tx;
+            cmd.CommandText = $"{Migrations[i]}; PRAGMA user_version={i + 1}";
+            cmd.ExecuteNonQuery();
+        }
+        tx.Commit();
+    }
+
     private void Initialize()
     {
+        var existed = File.Exists(_path);
         using var c = Open();
         using var cmd = c.CreateCommand();
         cmd.CommandText = """
@@ -75,5 +114,6 @@ public sealed class NovaDatabase
                 value TEXT NOT NULL);
             """;
         cmd.ExecuteNonQuery();
+        Migrate(c, existed);
     }
 }

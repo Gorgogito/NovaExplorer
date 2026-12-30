@@ -29,6 +29,9 @@ public sealed class TabModel : INotifyPropertyChanged
     public bool LinkedToOpener { get; set; }
     /// <summary>Se cayó su proceso mientras estaba a la vista: muestra el aviso hasta que se recargue.</summary>
     public bool Crashed { get; set; }
+    /// <summary>El usuario está eligiendo un elemento que ocultar en esta pestaña.</summary>
+    public bool Picking { get; set; }
+    public BlockedLog Blocked { get; } = new();
     public bool IsNewTab { get; set; }
     public TabGuard Guard { get; set; } = new();
     public long WorkspaceId { get; set; }

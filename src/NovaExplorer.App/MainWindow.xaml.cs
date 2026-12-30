@@ -449,7 +449,7 @@ public partial class MainWindow : Window
         var marked = !_current.IsNewTab && App.Bookmarks.Exists(_current.Url);
         StarBtn.Content = marked ? "" : "";
         StarBtn.Foreground = marked ? (System.Windows.Media.Brush)FindResource("AccentBrush") : (System.Windows.Media.Brush)FindResource("TextBrush");
-        StarBtn.ToolTip = marked ? "Quitar marcador (Ctrl+D)" : "Añadir marcador (Ctrl+D)";
+        StarBtn.ToolTip = marked ? "Quitar marcador (Ctrl+D) · clic derecho: editar" : "Añadir marcador (Ctrl+D)";
         StarBtn.IsEnabled = !_current.IsNewTab;
         UpdateShield();
         ReloadBtn.Content = _current.IsLoading ? "" : "";
@@ -525,6 +525,7 @@ public partial class MainWindow : Window
         menu.Items.Add(Item("Marcadores", () => OpenLibrary(LibraryMode.Bookmarks), "Ctrl+Shift+B"));
         menu.Items.Add(Item("Historial", () => OpenLibrary(LibraryMode.History), "Ctrl+H"));
         menu.Items.Add(Item("Descargas", ToggleDownloads, ShortcutMap.Display(App.Shortcuts.Get("downloads"))));
+        if (!_isPrivate) menu.Items.Add(Item("Borrar datos de navegación…", () => ClearDataWindow.Open(this), ShortcutMap.Display(App.Shortcuts.Get("cleardata"))));
         menu.Items.Add(Item("Añadir a Speed Dial", AddToSpeedDial));
         menu.Items.Add(new Separator());
         menu.Items.Add(Item("Temas y fondos…", () => Dialogs.Themes(this)));
@@ -580,9 +581,18 @@ public partial class MainWindow : Window
 
     private void OpenPrivateWindow() => new MainWindow(isPrivate: true).Show();
 
+    internal void OpenInNewTab(string url) => _ = AddTabAsync(url);
+
+    private void Star_RightClick(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        if (_current is { IsNewTab: false } t && App.Bookmarks.Exists(t.Url) && BookmarkDialog.Edit(this, t.Url)) RefreshChrome();
+    }
+
     private void OpenLibrary(LibraryMode mode)
     {
-        var w = new LibraryWindow(mode, url => _ = AddTabAsync(url)) { Owner = this };
+        var w = new LibraryWindow(mode, this);
+        w.Closed += (_, _) => RefreshChrome();   // la estrella puede haber cambiado
         w.Show();
     }
 
@@ -642,6 +652,7 @@ public partial class MainWindow : Window
         menu.Items.Add(Toggle("Quitar rastreadores de las direcciones", App.Settings.StripTracking, on => App.Settings.StripTracking = on));
         menu.Items.Add(new Separator());
 
+        AddShieldTools(menu, host);
         var update = new MenuItem { Header = "Actualizar listas ahora" };
         update.Click += async (_, _) =>
         {

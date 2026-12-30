@@ -188,3 +188,20 @@ Condiciones: compilación **Debug**, un solo equipo (Windows 11, 4 GB de VRAM), 
 - **Ajustes** (`SettingsWindow.cs`, menú ⋯): buscador (seis o uno propio con `%s`), bloqueador, rendimiento y accesos a los demás diálogos.
 - **Ventana:** recuerda tamaño, posición y maximizado (`WindowPlacement`; ajuste local `window`). Si el monitor ya no está, se coloca en uno visible.
 - **Pruebas en la app real (Debug):** órdenes nuevas `suggest`, `accept`, `drop`, `settings`, `size`, `exit` y `png`.
+
+## Bloqueador a medida 1.4.0 (2026-12-29)
+
+- **Listas** (`AdBlockService.ApplyAsync`, `FiltersWindow.cs`): se activan y desactivan; el ajuste `adblock_lists` guarda solo lo que difiere del catálogo. Tres opcionales nuevas, apagadas: AdGuard español/portugués, AdGuard redes sociales y uBlock otras molestias. Ni las listas elegidas ni `custom.txt` se sincronizan.
+- **Reglas propias** (`CustomRules`): la interfaz crea `sitio##selector` y `@@||dominio^$domain=sitio`; «Quitar mis reglas de este sitio» las deshace. Una excepción no vence a una regla `$important`.
+- **Selector de elementos** (`ElementPicker.cs`): corre en un mundo aislado creado por DevTools (`Page.createIsolatedWorld`), así que la página no puede alterarlo, y devuelve el resultado sin usar mensajes. Evita clases e ids con aspecto aleatorio; sin nombre reconocible, la regla lleva la ruta completa desde `body`. No entra en iframes (oculta el marco entero) ni en Shadow DOM.
+- **Registro de lo bloqueado** (`BlockedLog`, `BlockedWindow`): por dominio y tipo, en memoria, máximo 300 entradas; se vacía al navegar. No indica la regla: el motor se construye sin guardar su texto (`FilterSet::new(false)`) para ahorrar memoria.
+- **Pruebas en la app real (Debug):** órdenes nuevas `pick`, `allow`, `unrule` y `filters`.
+
+## Marcadores y datos 1.4.0 (2026-12-29)
+
+- **Esquema con versión** (`NovaDatabase.Migrations`, `PRAGMA user_version`): antes de migrar se guarda `nova.db.v0.bak`, sin el historial (si no, seguiría ahí después de borrarlo). Las migraciones publicadas no se modifican; se añaden otras.
+- **Carpetas** (`BookmarkService`): la carpeta es una ruta en el propio marcador («Trabajo/Proyectos»); existe mientras tenga marcadores. Se sincroniza en la sección aparte `folders`, que un equipo con la 1.3 o anterior ignora sin borrarla.
+- **Importación** (`BookmarkImporter`): archivos `Bookmarks` de Chromium y HTML «Netscape». No pisa los que ya existen y omite lo que no es http(s). Firefox: exportar a HTML.
+- **Borrar datos** (`ClearDataWindow`): por periodo. El historial se borra con `secure_delete`. No afecta a las apps de la barra lateral, que tienen su propio perfil. No disponible en ventanas privadas.
+- **Caducidad del historial** (`history_days`): se aplica al arrancar; por defecto se conserva siempre.
+- **Pruebas en la app real (Debug):** órdenes nuevas `library` y `clear`.

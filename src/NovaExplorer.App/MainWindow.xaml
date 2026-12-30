@@ -209,7 +209,7 @@
                         </StackPanel>
                     </Border>
                 </Popup>
-                <Button x:Name="StarBtn" AutomationProperties.AutomationId="StarBtn" Style="{StaticResource ToolButton}" Content="&#xE734;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" ToolTip="Añadir marcador (Ctrl+D)" Click="Star_Click"/>
+                <Button x:Name="StarBtn" AutomationProperties.AutomationId="StarBtn" Style="{StaticResource ToolButton}" Content="&#xE734;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" ToolTip="Añadir marcador (Ctrl+D)" Click="Star_Click" MouseRightButtonUp="Star_RightClick"/>
                 <Button x:Name="MenuBtn" AutomationProperties.AutomationId="MenuBtn" Style="{StaticResource ToolButton}" Content="&#xE712;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" ToolTip="Menú" Click="Menu_Click"/>
             </StackPanel>
         </Grid>
